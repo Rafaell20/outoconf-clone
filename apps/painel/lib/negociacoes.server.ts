@@ -33,7 +33,7 @@ const avisos=new Map(Object.entries({
   termo:'Informe a referência do termo de devolução em até 120 caracteres.',
   motivo:'Registre o motivo em até 240 caracteres.',
   repasse:'Confira o consignante e o repasse. O comprador deve ser outra pessoa e o valor da venda após o desconto deve cobrir o repasse.',
-  titulos:'Há títulos com liquidação. Registre o estorno antes de reverter a negociação.',
+  titulos:'Confira a quantidade e os valores dos títulos. Se houver pagamento liquidado, verifique o estorno antes de reverter.',
   compensacao:'Confira os estornos e as pendências vinculadas antes de reverter.',
   dependencias:'Há movimentações posteriores. Confira o estoque, a preparação e os anúncios antes de reverter.',
 }));

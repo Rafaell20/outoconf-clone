@@ -590,7 +590,8 @@ test('F7-H02 · reversão e devolução não ocultam o motivo do bloqueio',async
   const rev={id:randomUUID(),versao:3,motivo:'Distrato'};
   const {problema}=await enviar('negociacoes',{acao:'reverter',dados:rev},h,409);
   assert.equal(problema.errors[0].campo,'titulos');
-  assert.match(problema.detail,/estorno/i);
+  assert.match(problema.detail,/confira.*títulos/i);
+  assert.match(problema.detail,/se houver.*liquida.*estorno/i);
   const dev={ciclo:randomUUID(),versaoEstoque:1,motivo:'Retirada',termo:''};
   const recusa=await enviar('negociacoes',{acao:'devolver',dados:dev},h,422);
   assert.equal(recusa.problema.errors[0].campo,'termo');
