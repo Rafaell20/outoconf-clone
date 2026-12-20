@@ -1,3 +1,4 @@
+import {atenderOnline} from '../../../lib/online.server';
 import {handle as demo} from '../../../lib/demo';
 import {atender, configuracao, supabase} from '../../../lib/homologacao.server';
 import {atenderConta,identidadeLocal} from '../../../lib/conta.server';
@@ -11,6 +12,7 @@ import {atenderEstoque} from '../../../lib/estoque.server';
 import {atenderPessoas} from '../../../lib/pessoas.server';
 
 function handle(request:Request) {
+  if(process.env.VERCEL||process.env.VERCEL_ENV)return atenderOnline(request);
   const path=new URL(request.url).pathname;
   if(!['/api/conta','/api/custos','/api/pessoas','/api/estoque','/api/preparacao','/api/crm','/api/anuncios','/api/sessao','/api/demo'].includes(path))
     return problema(404,'rota','Recurso não encontrado.');

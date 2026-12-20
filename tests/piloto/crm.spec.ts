@@ -47,11 +47,20 @@ test('F5-H02 · RP-056 e QA-CRM-03 · filtros, ficha e movimento por teclado com
   await expect(ficha.getByText('Retorno combinado para amanhã', { exact: true })).toBeVisible();
   await expect.poll(() => ficha.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await page.keyboard.press('Escape');
+  // A ficha é modal. A lista só pode receber foco quando o navegador terminar de fechá-la.
+  await expect(ficha).toBeHidden();
   await expect(busca).toHaveValue(telefone);
   await expect(seletor(page, 'Responsável')).toHaveValue('3');
-  await botao(page, 'Mover ' + nome).focus();
+  const mover = botao(page, 'Mover ' + nome);
+  await expect(mover).toBeEnabled();
+  await mover.focus();
+  await expect(mover).toBeFocused();
   await page.keyboard.press('Enter');
-  await botao(page, 'Mover para Proposta').focus();
+  await expect(mover).toHaveAttribute('aria-expanded', 'true');
+  const proposta = botao(page, 'Mover para Proposta');
+  await expect(proposta).toBeEnabled();
+  await proposta.focus();
+  await expect(proposta).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(cartao.getByText('Proposta', { exact: true })).toBeVisible();
   const atualizado = (await api('listar')).leads.find((l: { id: string }) => l.id === lead.id);

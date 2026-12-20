@@ -18,10 +18,22 @@ const campos=new Map<string,string[]>([
 ]);
 
 export function identidadeSupabase(banco:Banco):Identidade{
-  return async(d,token)=>{
+  return async(d,token,contexto)=>{
     const acao=String(d.acao);
-    if(['google','confirmar','recuperar','redefinir','todas','push'].includes(acao))return {status:403};
     try{
+      // O contexto é produzido pelo handler após a validação. Uma entrada de
+      // veículo, por exemplo, também usa a ação "entrar".
+      const fn=contexto?.estoque?({
+        anuncios:'rp_anuncios',crm:'rp_crm',preparacao:'rp_preparacao',
+        patio:'rp_estoque',financeiro:'rp_financeiro_veiculo'
+      } as const)[contexto.estoque]:contexto?.pessoas?'rp_pessoas':contexto?.financeiro?'rp_custos_conta':null;
+      if(fn){
+        if(!token)return {status:401};
+        if(!contexto?.loja)return {status:404};
+        banco.validarSessao(token);
+        return {data:await banco.rpc(token,fn,{p_loja:contexto.loja,p_acao:acao,p_dados:d.campos})};
+      }
+      if(['google','confirmar','recuperar','redefinir','todas','push'].includes(acao))return {status:403};
       if(acao==='entrar'){
         const sessao=await banco.entrar(String(d.email).trim(),String(d.senha));
         try{
@@ -62,9 +74,9 @@ export function identidadeSupabase(banco:Banco):Identidade{
       return {data:{painel:await banco.rpc(token,'rp_conta',{p_acao:acao,p_dados})}};
     }catch(e){
       if(!(e instanceof Response))return {status:503};
-      if(e.status===422){
+      if(e.status===422||e.status===409){
         const p=await e.json().catch(()=>null);
-        return {status:422,campo:p?.errors?.[0]?.campo};
+        return {status:e.status,campo:p?.errors?.[0]?.campo};
       }
       return {status:e.status};
     }

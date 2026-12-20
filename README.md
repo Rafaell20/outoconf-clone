@@ -126,7 +126,26 @@ No Windows local, a suíte Playwright usa o Google Chrome instalado. Em CI e nos
 
 Use a raiz do repositório como **Root Directory**. O comando `npm run build` compila `apps/painel`. O arquivo `vercel.json` indica ao Next.js na Vercel onde encontrar `apps/painel/.next`. Depois de compilar, execute `node scripts/verificar-build.mjs` para validar a saída e a rota da API, como no CI.
 
-A página pública fica em **Acesso restrito**. O deploy não cria usuários. O piloto e as contas de demonstração são exclusivos do ambiente local. Não envie os arquivos de ambiente, as bases ou os dados de teste para a Vercel.
+Sem configuração, a página pública fica em **Acesso restrito**. O deploy não cria usuários. O piloto e as contas de demonstração são exclusivos do ambiente local.
+
+### Homologação online com Supabase
+
+Escolha um único projeto Vercel dedicado aos testes. Reserve uma base Supabase para a equipe com as migrações revisadas e contas individuais confirmadas e vinculadas à loja. Use apenas cadastros fictícios. A simulação de parceiros e a fila manual continuam em vigor.
+
+Na Vercel, defina somente no ambiente **Production** desse projeto de homologação as quatro variáveis de servidor abaixo. Deixe as variáveis de sistema habilitadas. Os deploys de prévia não habilitam esse fluxo.
+
+| Variável | Valor |
+|---|---|
+| `RP_AMBIENTE` | `homologacao-online` |
+| `SUPABASE_URL` | URL HTTPS do projeto de homologação |
+| `SUPABASE_PUBLISHABLE_KEY` | Chave publicável do mesmo projeto |
+| `RP_SESSAO_CHAVE` | 32 bytes aleatórios em 64 caracteres hexadecimais. Guarde como segredo. A rotação invalida os cookies existentes. |
+
+O domínio permitido é o de `VERCEL_PROJECT_PRODUCTION_URL`. Para usar outro domínio verificado, configure `RP_ORIGEM` com uma origem HTTPS exata, sem caminho nem barra final. Não configure `RP_DEMO` nem `RP_SIMULAR_PUSH`. Não copie arquivos locais, chaves administrativas ou dados do piloto para o projeto. Após alterar variáveis, faça um novo deploy e abra o domínio estável.
+
+A sessão termina em até uma hora e exige novo login. Teste entrada, troca de loja, acesso por perfil, encerramento e revogação em outro navegador antes de liberar à equipe. A opção de convite do cadastro não cria uma identidade no Supabase Auth.
+
+Após o build, rode `npx playwright test --config=playwright.online.config.ts`. As identidades são sintéticas e o teste usa o servidor de loopback.
 
 ## Fluxo de contribuição
 

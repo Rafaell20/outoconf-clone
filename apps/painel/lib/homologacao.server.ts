@@ -4,6 +4,7 @@ import { lerJson, problema, protegerOrigem, resposta } from './http.ts';
 
 type Config = { url:string; chave:string; piloto:boolean };
 type Operacao = 'rp_abrir_sessao'|'rp_sair'|'rp_custos'|'rp_cadastrar_custo'|'rp_pagar_custo'
+  |'rp_anuncios'|'rp_crm'|'rp_estoque'|'rp_financeiro_veiculo'|'rp_preparacao'|'rp_custos_conta'|'rp_pessoas'
   |'rp_entrar_conta'|'rp_conta'|'rp_sessoes'|'rp_revogar';
 export type Banco = {
   validarSessao(token:string):void;
@@ -37,9 +38,21 @@ function falha(status:number) {
   return problema(status,...mensagens[status]);
 }
 
-// Escopo de um único processo local. Nunca colocar o JWT no navegador.
-const sessoes = new Map<string,{jwt:string;expira:number;destino:string}>();
-function credencial(id:string,destino:string) {
+// Apenas o servidor de loopback usa o mapa do processo. Na Vercel a coleção
+// existe somente durante a requisição e é preenchida a partir do cookie cifrado.
+export type Credencial={jwt:string;expira:number;destino:string};
+const locais = new Map<string,Credencial>();
+// Os detalhes do PostgREST podem conter valores. Aceitar apenas nomes conhecidos.
+const camposValidos=new Set(['edicao','versaoEstoque','conta','portal','preco','semContato','revisado','regra','intervalo','evento','quadro',
+  'resultado','ciclo','acessorios','pausa','vendedorAgenda','observacaoFinal','quitacao','tipoNegociacao','lote','destino','automacao','motivos','dias','meses','aceite','telefone','veiculo','configurar','acesso',
+  'agenda','quando','vendedor','proposta','financiamento','negociacao','status','nota','outro','documento','nascimento','cpf',
+  'ordem','responsavel','recebimento','despachante','observacao','itens',
+  'fornecedor','aprovada','fechar','laudo','pericia','estado','documentacao','previsoes','protocolo','consulta',
+  'cliente','repasse','comissao','prazo','contrato','anterior','acao','ids','dados','nome','email','perfil','permissoes','horarios','anoFabricacao','anoModelo',
+  'bloqueado','canal','chassi','chave','detalhes','entrada','filtros','fotos','linhas','modalidade','motivo',
+  'opcionais','parcelas','placa','serie','tags','tipo','total','venda','versao','km','compra','cor','modelo',
+  'marca','versaoModelo','motor','descricao','valor','categoria','vencimento','competencia']);
+function credencial(sessoes:Map<string,Credencial>,id:string,destino:string) {
   const sessao=sessoes.get(id);
   if (!sessao || sessao.destino!==destino || sessao.expira<=Date.now()) {
     sessoes.delete(id);
@@ -49,7 +62,8 @@ function credencial(id:string,destino:string) {
 }
 
 // Auth e PostgREST só recebem a chave publicável e o token do próprio usuário.
-export function supabase({url,chave}:Config):Banco {
+export function supabase({url,chave}:Config,porRequisicao?:Map<string,Credencial>):Banco {
+  const sessoes=porRequisicao??locais;
   async function post(path:string, dados:unknown, token?:string) {
     const headers = new Headers({apikey:chave,'content-type':'application/json'});
     if (token) headers.set('authorization','Bearer '+token);
@@ -67,13 +81,17 @@ export function supabase({url,chave}:Config):Banco {
         const campo=['nome','email','horarios','permissoes','perfil'].includes(body.details)?body.details:'acao';
         throw problema(422,'validacao','Confira os dados.',[{campo,motivo:'Campo inválido.'}]);
       }
+      if(porRequisicao&&[409,422].includes(r.status)&&body?.code==='PT'+r.status){
+        const campo=camposValidos.has(body.details)?body.details:'dados';
+        throw problema(r.status,r.status===409?'conflito':'validacao','Confira os dados.',[{campo,motivo:'Confira os dados.'}]);
+      }
       if ([404,409,422].includes(r.status) && body?.code==='PT'+r.status) throw falha(r.status);
       throw falha(503);
     }
     return body;
   }
   return {
-    validarSessao(token){credencial(token,url)},
+    validarSessao(token){credencial(sessoes,token,url)},
     async entrar(email,senha) {
       for (const [id,s] of sessoes) if (s.expira<=Date.now()) sessoes.delete(id);
       if (sessoes.size>=100) throw falha(429);
@@ -81,14 +99,19 @@ export function supabase({url,chave}:Config):Banco {
       const jwt = sessao?.access_token;
       if (typeof jwt!=='string' || !/^[\w.-]+$/.test(jwt) ||
           !Number.isInteger(sessao.expires_in) || sessao.expires_in<1) throw falha(503);
+      if(porRequisicao&&(typeof sessao.user?.email_confirmed_at!=='string'||
+          !Number.isFinite(Date.parse(sessao.user.email_confirmed_at))||jwt.length>2600)){
+        await post('/auth/v1/logout?scope=local',{},jwt).catch(()=>{});
+        throw falha(jwt.length>2600?503:403);
+      }
       const token = randomUUID();
       const segundos = Math.min(sessao.expires_in,3600);
       sessoes.set(token,{jwt,expira:Date.now()+segundos*1000,destino:url});
       return {token,segundos};
     },
-    async rpc(token,fn,args={}) {return post('/rest/v1/rpc/'+fn,args,credencial(token,url))},
+    async rpc(token,fn,args={}) {return post('/rest/v1/rpc/'+fn,args,credencial(sessoes,token,url))},
     async sair(token) {
-      const jwt=credencial(token,url);
+      const jwt=credencial(sessoes,token,url);
       sessoes.delete(token);
       await post('/auth/v1/logout?scope=local',{},jwt);
     }

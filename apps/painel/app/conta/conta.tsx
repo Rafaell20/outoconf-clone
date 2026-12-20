@@ -26,7 +26,8 @@ type Retorno={painel?:Painel;sessoes?:Sessao[];encerrada?:boolean;desafio?:strin
 const titulos={entrar:'Entrar na conta',google:'Conta Google de teste',confirmar:'Verificação em duas etapas',
   recuperar:'Recuperar senha',enviado:'Confira seu e-mail',redefinir:'Escolha uma nova senha'};
 
-export default function Conta({remoto,financeiro=false,simularPush=false}:{remoto:boolean;financeiro?:boolean;simularPush?:boolean}){
+export default function Conta({remoto,financeiro=false,simularPush=false,online=false}:{remoto:boolean;financeiro?:boolean;simularPush?:boolean;online?:boolean}){
+  const menu=!remoto||online;
   const [endereco,irPara]=useState('');
   useEffect(()=>{
     const mudar=()=>{irPara(window.location.hash.slice(1));window.scrollTo(0,0)};
@@ -182,9 +183,9 @@ export default function Conta({remoto,financeiro=false,simularPush=false}:{remot
   const pedirPreparacao=useCallback<PedirPreparacao>((acao,dados)=>pedirModulo('preparacao',acao,dados),[pedirModulo]);
   const pedirFinanceiro=useCallback<PedirFinanceiro>((acao,dados)=>pedirModulo('estoque','fin_'+acao,dados),[pedirModulo]);
   useEffect(()=>{
-    if(!remoto&&painel&&tela==='sessoes'&&!ocupado&&!sessoes&&!erro)void executar('sessoes');
-  },[tela,painel,ocupado,sessoes,erro,remoto]);
-  useEffect(()=>{if(!remoto&&tela!=='sessoes')listar(null)},[tela,remoto]);
+    if(menu&&painel&&tela==='sessoes'&&!ocupado&&!sessoes&&!erro)void executar('sessoes');
+  },[tela,painel,ocupado,sessoes,erro,menu]);
+  useEffect(()=>{if(menu&&tela!=='sessoes')listar(null)},[tela,menu]);
   function alternar(){
     const proximo=claro?'dark':'light';
     document.documentElement.dataset.theme=proximo;tema(!claro);localStorage.setItem('tema',proximo);
@@ -192,7 +193,7 @@ export default function Conta({remoto,financeiro=false,simularPush=false}:{remot
   const feedback=<>{desatualizado&&<div role="status" className="ca-info">Há uma atualização disponível. Confira suas edições antes de recarregar. <button onClick={()=>window.location.reload()}>Recarregar versão</button></div>}{erro&&<p role="alert" className="ca-erro">{erro}</p>}
     {mensagem&&<p role="status" className="ca-info">{mensagem}</p>}</>;
   const acessos=sessoes?<section className="ca-sessoes">
-          <button onClick={()=>{listar(null);if(!remoto)window.location.hash=painel?.gestor?'equipe':'estoque'}}><Icone nome="antes"/> Voltar às configurações</button>
+          <button onClick={()=>{listar(null);if(menu)window.location.hash=painel?.gestor?'equipe':'estoque'}}><Icone nome="antes"/> Voltar às configurações</button>
           <h1>Sessões</h1>
           <p>Confira os acessos ativos da sua conta e encerre os que não reconhece.</p>
           <ul>{sessoes.map(s=><li key={s.id}>
@@ -212,16 +213,16 @@ export default function Conta({remoto,financeiro=false,simularPush=false}:{remot
             <button disabled={ocupado}>Encerrar todas as sessões</button>
           </form></>}
         </section>:null;
-  if(!remoto&&painel){
+  if(menu&&painel){
     const conta={painel,executar,ocupado};
     const chave=[versao.current,painel.loja,painel.gestor,...painel.permissoes].join(':');
     if(financeiro&&painel.gestor&&!destino){
-      return <Financeiro key={chave} local={false} ambiente="piloto" marca={false}
+      return <Financeiro key={chave} local={false} ambiente={online?'homologacao':'piloto'} marca={false}
         acessoUnico={{...conta,versao:versao.current,erro,verificar:()=>executar('painel',{},true)}}/>;
     }
     const ativa=tela==='alertas'?'Alertas':tela==='lojas'?'Loja e horários':tela==='estoque'?'Estoque':'Equipe';
     return <Navegacao key={chave} marca={false} conta={conta} loja={painel.loja} tela={tela}
-      permiteArquivo ambiente="Banco local de teste" claro={claro} ocupado={ocupado} vencidos={0}
+      permiteArquivo={!online} ambiente={online?'Homologação · Dados fictícios':'Banco local de teste'} claro={claro} ocupado={ocupado} vencidos={0}
       alternar={alternar} sair={()=>void executar('sair')} navegar={()=>{}}
       atualizar={()=>{if(tela==='anuncios'||tela==='crm'||tela==='estoque'||tela==='preparacao')recarregarPatio(r=>r+1);void executar(tela==='sessoes'?'sessoes':'painel')}}>
       {feedback}
@@ -238,7 +239,7 @@ export default function Conta({remoto,financeiro=false,simularPush=false}:{remot
     <header><div className="barra ca-barra">
       <a href="/" className="logo" aria-label={remoto?'RP Motors':'RP Motors · Voltar ao painel financeiro'}><i>RP</i> MOTORS</a>
       <div className="espaco"/>
-      <span className="selo">{remoto?'Supabase · Produção':'Conta local de teste'}</span>
+      <span className="selo">{online?'Homologação · Dados fictícios':remoto?'Supabase · Produção':'Conta local de teste'}</span>
       {painel&&<button type="button" disabled={ocupado} onClick={()=>void executar('sessoes')}>Sessões</button>}
       <button type="button" className="icone" aria-label="Alternar tema" onClick={alternar}><Icone nome={claro?'lua':'sol'}/></button>
       {painel&&<button type="button" disabled={ocupado} onClick={()=>void executar('sair')}><Icone nome="sair"/> Sair</button>}
@@ -250,7 +251,7 @@ export default function Conta({remoto,financeiro=false,simularPush=false}:{remot
       </main>:
       <main className="entrada ca-entrada">
         <div className="identidade">
-          <div className="rotulo">RP Motors / {remoto?'Produção':'Acesso'}</div>
+          <div className="rotulo">RP Motors / {online?'Homologação':remoto?'Produção':'Acesso'}</div>
           <h1>Sua loja.<br/><span>Sua equipe.</span></h1>
           <PerfilVeiculo/>
         </div>
@@ -263,7 +264,7 @@ export default function Conta({remoto,financeiro=false,simularPush=false}:{remot
           </>:etapa==='google'?<>
             <p>Simulação local do Google. A conta de vendedor tem acesso apenas à loja Matriz.</p>
             <button className="primario" disabled={ocupado} onClick={()=>void executar('google')}>Confirmar como vendedor</button>
-          </>:<form key={etapa} onSubmit={e=>{
+          </>:<form key={etapa} method="post" onSubmit={e=>{
             e.preventDefault();
             const campos=Object.fromEntries(new FormData(e.currentTarget));
             void executar(etapa,{...campos,desafio:passo.desafio,link:passo.link});
@@ -302,7 +303,7 @@ export default function Conta({remoto,financeiro=false,simularPush=false}:{remot
             </>}
           </form>}
           {etapa!=='entrar'&&<button type="button" disabled={ocupado} onClick={()=>navegar('entrar')}>{etapa==='google'?'Cancelar':'Voltar ao login'}</button>}
-          <small>{remoto?'Supabase de produção. Entre com uma conta autorizada e vinculada à loja.':'Ambiente local. Use apenas contas fictícias. Nenhuma mensagem será enviada.'}</small>
+          <small>{online?'Use sua conta vinculada à loja. Cadastre somente dados fictícios durante os testes.':remoto?'Supabase de produção. Entre com uma conta autorizada e vinculada à loja.':'Ambiente local. Use apenas contas fictícias. Nenhuma mensagem será enviada.'}</small>
         </section>
       </main>}
   </>;
