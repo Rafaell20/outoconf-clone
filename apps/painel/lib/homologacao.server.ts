@@ -2,12 +2,14 @@ import { createHash, randomUUID } from 'node:crypto';
 import { centavos, dataValida, validar } from './custos.ts';
 import { lerJson, problema, protegerOrigem, resposta } from './http.ts';
 
-type Config = { url:string; chave:string; piloto:boolean; producao?:boolean; acessos?:readonly string[] };
+type Config = { url:string; chave:string; piloto:boolean; producao?:boolean; origem?:string; acessos?:readonly string[] };
 type Operacao = 'rp_abrir_sessao'|'rp_sair'|'rp_custos'|'rp_cadastrar_custo'|'rp_pagar_custo'
   |'rp_anuncios'|'rp_crm'|'rp_estoque'|'rp_financeiro_veiculo'|'rp_preparacao'|'rp_custos_conta'|'rp_pessoas'
   |'rp_entrar_conta'|'rp_conta'|'rp_sessoes'|'rp_revogar';
 export type Banco = {
   validarSessao(token:string):void;
+  cadastrar?(email:string,senha:string):Promise<void>;
+  gestorAutorizado?(token:string):boolean;
   entrar(email:string, senha:string):Promise<{token:string;segundos:number}>;
   rpc(token:string, fn:Operacao, args?:Record<string,unknown>):Promise<unknown>;
   sair(token:string):Promise<void>;
@@ -40,7 +42,7 @@ function falha(status:number) {
 
 // Apenas o servidor de loopback usa o mapa do processo. Na Vercel a coleção
 // existe somente durante a requisição e é preenchida a partir do cookie cifrado.
-export type Credencial={jwt:string;expira:number;destino:string};
+export type Credencial={jwt:string;expira:number;destino:string;gestorAutorizado?:boolean};
 const locais = new Map<string,Credencial>();
 // Os detalhes do PostgREST podem conter valores. Aceitar apenas nomes conhecidos.
 const camposValidos=new Set(['edicao','versaoEstoque','conta','portal','preco','semContato','revisado','regra','intervalo','evento','quadro',
@@ -62,7 +64,7 @@ function credencial(sessoes:Map<string,Credencial>,id:string,destino:string) {
 }
 
 // Auth e PostgREST só recebem a chave publicável e o token do próprio usuário.
-export function supabase({url,chave,producao,acessos}:Config,porRequisicao?:Map<string,Credencial>):Banco {
+export function supabase({url,chave,producao,acessos,origem}:Config,porRequisicao?:Map<string,Credencial>):Banco {
   const sessoes=porRequisicao??locais;
   async function post(path:string, dados:unknown, token?:string) {
     const headers = new Headers({apikey:chave,'content-type':'application/json'});
@@ -73,6 +75,11 @@ export function supabase({url,chave,producao,acessos}:Config,porRequisicao?:Map<
     const body = await r.json();
     if (!r.ok) {
       if (r.status===429) throw falha(429);
+      if(path.startsWith('/auth/v1/signup?')){
+        if(body?.code==='user_already_exists'||body?.code==='email_exists')return {existente:true};
+        if(['weak_password','email_address_invalid','validation_failed'].includes(body?.code))throw falha(422);
+        throw falha(503);
+      }
       if (!token && [400,401,422].includes(r.status))
         throw problema(401,'credenciais','E-mail ou senha incorretos.');
       if (r.status===401) throw falha(401);
@@ -92,10 +99,21 @@ export function supabase({url,chave,producao,acessos}:Config,porRequisicao?:Map<
   }
   return {
     validarSessao(token){credencial(sessoes,token,url)},
+    gestorAutorizado(token){return sessoes.get(token)?.gestorAutorizado===true},
+    async cadastrar(email,senha){
+      if(!producao||!porRequisicao||!origem)throw falha(403);
+      const conta=await post('/auth/v1/signup?redirect_to='+encodeURIComponent(origem+'/'),{email,password:senha});
+      // Não usar uma sessão imediata para comprovar a posse do endereço.
+      if(conta?.access_token){
+        await post('/auth/v1/logout?scope=local',{},conta.access_token).catch(()=>{});
+        throw falha(503);
+      }
+      if(!conta?.id&&!conta?.existente)throw falha(503);
+    },
     async entrar(email,senha) {
       if(producao){
         email=email.trim().toLowerCase();
-        if(!porRequisicao||!acessos?.includes(email))throw falha(403);
+        if(!porRequisicao)throw falha(403);
       }
       for (const [id,s] of sessoes) if (s.expira<=Date.now()) sessoes.delete(id);
       if (sessoes.size>=100) throw falha(429);
@@ -111,7 +129,7 @@ export function supabase({url,chave,producao,acessos}:Config,porRequisicao?:Map<
       }
       const token = randomUUID();
       const segundos = Math.min(sessao.expires_in,3600);
-      sessoes.set(token,{jwt,expira:Date.now()+segundos*1000,destino:url});
+      sessoes.set(token,{jwt,expira:Date.now()+segundos*1000,destino:url,gestorAutorizado:producao&&acessos?.includes(email)});
       return {token,segundos};
     },
     async rpc(token,fn,args={}) {return post('/rest/v1/rpc/'+fn,args,credencial(sessoes,token,url))},

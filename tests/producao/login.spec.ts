@@ -1,4 +1,4 @@
-import {expect,test,type Page} from '@playwright/test';
+import {expect,test,type Page,type Route} from '@playwright/test';
 import {edicaoInicial} from '../../apps/painel/lib/anuncios';
 
 const origem='https://exemplo.vercel.app';
@@ -13,7 +13,148 @@ async function abrir(page:Page,nome:string){
   await nav.getByRole('link',{name:nome,exact:true}).click();
 }
 
-// O terceiro cenário exercita somente a apresentação defensiva de um perfil reduzido.
+async function simularAPI(page:Page,inesperadas:string[],responder:(route:Route)=>Promise<void>){
+  await page.context().route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(url.origin!==origem){inesperadas.push('Origem externa');return route.abort()}
+    if(!url.pathname.startsWith('/api/')){
+      if(req.method()!=='GET')return route.abort();
+      const response=await route.fetch({url:'http://127.0.0.1:3192'+url.pathname+url.search,maxRedirects:0,
+        headers:{host:url.host,'x-forwarded-proto':'https','x-forwarded-host':url.host}});
+      return route.fulfill({response});
+    }
+    if(req.method()==='POST'&&(await req.allHeaders()).origin!==origem)inesperadas.push('Origem inválida');
+    await responder(route);
+  });
+}
+
+for(const inicio of ['/','/conta'])
+test('F6-H07 · cadastro autorizado sem login automático em '+inicio,async({page})=>{
+  const email='gestor@example.invalid',senha='á'.repeat(36);
+  const inesperadas:string[]=[],envios:unknown[]=[];
+  const respostas=[422,429,503,200];
+  await simularAPI(page,inesperadas,async route=>{
+    const req=route.request(),body=req.postDataJSON();
+    if(req.url()===origem+'/api/conta'&&body.acao==='painel')return route.fulfill({status:401,json:{}});
+    if(req.url()===origem+'/api/conta'&&body.acao==='cadastrar'){
+      envios.push(body);
+      const status=respostas.shift()??500;
+      return route.fulfill({status,json:status===200?{data:{cadastro:'confirmar'}}:{detail:'detalhe-privado '+email}});
+    }
+    inesperadas.push(body.acao);
+    await route.fulfill({status:403,json:{}});
+  });
+  await page.goto(inicio);
+  const entrar=page.getByRole('heading',{name:'Entrar na conta'});
+  const criar=botao(page,'Criar conta');
+  const erro=page.locator('main').getByRole('alert');
+  await criar.click();
+  await expect(page.getByRole('heading',{name:'Criar conta'})).toBeVisible();
+  await expect(page.locator('main')).toContainText(/e-mail autorizado/i);
+  await botao(page,'Voltar ao login').click();
+  await expect(entrar).toBeVisible();
+  await criar.click();
+  await page.getByLabel('E-mail',{exact:true}).fill(email);
+  const senhaCampo=page.getByLabel('Senha',{exact:true});
+  const confirmacao=page.getByLabel('Confirmar senha',{exact:true});
+  for(const [valor,repeticao,aviso] of [
+    ['curta','curta',/8 caracteres/],['á'.repeat(37),'á'.repeat(37),/72 bytes/],
+    [senha,'outra-senha',/senhas não coincidem/i],
+  ] as const){
+    await senhaCampo.fill(valor);
+    await confirmacao.fill(repeticao);
+    await criar.click();
+    await expect(erro).toContainText(aviso);
+  }
+  expect(envios).toHaveLength(0);
+  for(const aviso of [/e-mail autorizado/i,/tentativas/i,/indisponível/i]){
+    await senhaCampo.fill(senha);
+    await confirmacao.fill(senha);
+    await criar.click();
+    await expect(erro).toContainText(aviso);
+    await expect(page.locator('body')).not.toContainText(/detalhe-privado|@example\.invalid/);
+  }
+  await senhaCampo.fill(senha);
+  await confirmacao.fill(senha);
+  await criar.click();
+  await expect(entrar).toBeVisible();
+  await expect(page.getByRole('status')).toContainText(/confirme o cadastro.*entrar.*autorização da loja/i);
+  await expect(senhaCampo).toHaveValue('');
+  await expect(confirmacao).toHaveCount(0);
+  expect(envios).toEqual(Array(4).fill({acao:'cadastrar',email,senha}));
+  expect(inesperadas).toEqual([]);
+  expect(await page.context().cookies()).toEqual([]);
+});
+
+test('F6-H07 · retorno da confirmação remove os fragmentos e orienta o login',async({page})=>{
+  const inesperadas:string[]=[];
+  await simularAPI(page,inesperadas,async route=>{
+    const req=route.request();
+    if(req.url()!==origem+'/api/conta'||req.postDataJSON().acao!=='painel')inesperadas.push('Ação inesperada');
+    await route.fulfill({status:401,json:{}});
+  });
+  for(const sucesso of [true,false]){
+    await page.goto('about:blank');
+    const chave=sucesso?'access_token':'error';
+    await page.goto('/#'+chave+'=marcador-local');
+    await expect(page).toHaveURL(origem+'/');
+    await expect(page.getByRole('heading',{name:'Entrar na conta'})).toBeVisible();
+    await expect(page.locator('main').getByRole(sucesso?'status':'alert')).toContainText(sucesso?/entre com/i:/link.*inválido|link.*expirado/i);
+    await expect(page.locator('body')).not.toContainText('marcador-local');
+    expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage,history.state]))).not.toContain('marcador-local');
+  }
+  await page.evaluate(()=>{window.location.hash='access_token=marcador-local'});
+  await expect(page).toHaveURL(origem+'/');
+  await expect(page.getByRole('status')).toContainText(/entre com/i);
+  await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
+  expect(inesperadas).toEqual([]);
+});
+
+test('F6-H07 · autorizar vendedor, compartilhar o painel e cancelar o convite pendente',async({page})=>{
+  const nome='Pessoa convidada',email='vendedor@example.invalid',loja='1',id='6';
+  const pessoa={id,nome,email,perfil:'Vendedor',status:'Pendente',permissoes:[]};
+  const painel={loja,nome:'Loja Horizonte',lojas:[{id:loja,nome:'Loja Horizonte'}],gestor:true,
+    producaoRestrita:true,cadastroEquipe:true,equipe:[] as typeof pessoa[],permissoes:[],alertas:[],cota:1};
+  const inesperadas:string[]=[],envios:unknown[]=[];
+  await simularAPI(page,inesperadas,async route=>{
+    const req=route.request(),body=req.postDataJSON();
+    if(req.url()!==origem+'/api/conta')inesperadas.push('Rota indevida');
+    if(body.acao!=='painel'){
+      if((await req.allHeaders())['x-conta-versao']!==versao)inesperadas.push('Versão da sessão');
+      envios.push(body);
+      if(body.acao==='convidar')painel.equipe=[pessoa];
+      else if(body.acao==='cancelarConvite')painel.equipe=[];
+      else inesperadas.push(body.acao);
+    }
+    await route.fulfill({headers:{'x-conta-versao':versao},json:{data:{painel}}});
+  });
+  await page.goto('/conta?origem=privada#equipe');
+  const convidar=botao(page,'Convidar vendedor'),dialogo=page.getByRole('dialog');
+  await convidar.click();
+  await expect(dialogo).toContainText('Nenhum e-mail será enviado');
+  await dialogo.getByLabel('Nome do vendedor').fill(nome);
+  await dialogo.getByLabel('E-mail do vendedor').fill(email);
+  await botao(page,'Criar convite').click();
+  await expect(dialogo).toHaveCount(0);
+  await expect(convidar).toBeDisabled();
+  await expect(page.getByRole('link',{name:origem+'/'})).toHaveAttribute('href',origem+'/');
+  await expect(page.locator('main')).toContainText(/Criar conta.*própria senha/i);
+  const cancelar=botao(page,'Cancelar convite de '+nome);
+  await cancelar.click();
+  await expect(dialogo).toContainText(nome);
+  await botao(page,'Manter convite').click();
+  const convite={acao:'convidar',nome,email,perfil:'Vendedor',loja};
+  expect(envios).toEqual([convite]);
+  await cancelar.click();
+  await botao(page,'Confirmar cancelamento').click();
+  await expect(convidar).toBeEnabled();
+  await expect(cancelar).toHaveCount(0);
+  await expect(page.locator('main')).toContainText('Convite cancelado.');
+  expect(envios).toEqual([convite,{acao:'cancelarConvite',loja,id}]);
+  expect(inesperadas).toEqual([]);
+});
+
+// O vendedor pertence a uma loja com convites habilitados e continua sem acesso à gestão.
 for(const [titulo,usuario,inicio,gestor] of [
   ['gestor na raiz','gestor','/#custos',true],
   ['segunda conta de gestão','vendedor','/conta#equipe',true],
@@ -21,7 +162,7 @@ for(const [titulo,usuario,inicio,gestor] of [
 ] as const)test('F6-H06 · produção · '+titulo,async({page})=>{
   const email=usuario+'@example.invalid';
   const loja='1',nome='Loja Horizonte';
-  const painel={loja,nome,lojas:[{id:loja,nome}],gestor,producaoRestrita:true,permissoes:[],alertas:[],equipe:[],cota:2};
+  const painel={loja,nome,lojas:[{id:loja,nome}],gestor,producaoRestrita:true,cadastroEquipe:!gestor,permissoes:[],alertas:[],equipe:[],cota:2};
   const inesperadas:string[]=[];
   const gravadas:string[]=[];
   const contatos:Record<string,string>[]=[];
@@ -32,18 +173,10 @@ for(const [titulo,usuario,inicio,gestor] of [
     canal:'Showroom',bloqueado:false,venda:6100000,totalFotos:0,versao:1,versaoEstoque:1,opcionais:'',
     vendido:false,apto:false,pendencias:['Fotos'],edicao:edicaoInicial,ofertas:[]};
   let sessao=false;
-  await page.context().route('**/*',async route=>{
+  await simularAPI(page,inesperadas,async route=>{
     const req=route.request(),url=new URL(req.url());
-    if(url.origin!==origem){inesperadas.push('Origem externa');return route.abort()}
-    if(!url.pathname.startsWith('/api/')){
-      if(req.method()!=='GET')return route.abort();
-      const response=await route.fetch({url:'http://127.0.0.1:3192'+url.pathname+url.search,maxRedirects:0,
-        headers:{host:url.host,'x-forwarded-proto':'https','x-forwarded-host':url.host}});
-      return route.fulfill({response});
-    }
     const headers=await req.allHeaders();
     const body=req.method()==='POST'?req.postDataJSON():{};
-    if(req.method()==='POST'&&headers.origin!==origem)inesperadas.push('Origem inválida');
     const acao=body.acao,rota=url.pathname,conta=rota==='/api/conta';
     const sucesso=(data:unknown)=>route.fulfill({headers:{'x-conta-versao':versao},json:{data}});
     if(conta&&acao==='entrar'&&body.email===email)sessao=true;
@@ -130,7 +263,8 @@ for(const [titulo,usuario,inicio,gestor] of [
   }else{
     await expect(page.getByRole('heading',{name:'Pátio vazio'})).toBeVisible();
     await expect(botao(page,'Nova entrada')).toHaveCount(0);
-    await expect(page.locator('nav a[aria-label="Custos"],nav a[aria-label="Anúncios"]')).toHaveCount(0);
+    await expect(page.locator('nav a[aria-label="Custos"],nav a[aria-label="Anúncios"],nav a[aria-label="Equipe"]')).toHaveCount(0);
+    await expect(botao(page,'Convidar vendedor')).toHaveCount(0);
   }
   await abrir(page,'CRM');
   await botao(page,'Cadastro e filas').click();

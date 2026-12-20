@@ -36,9 +36,9 @@ function sessao(req:Request,config:Config):Identidade {
       const dec=createDecipheriv('aes-256-gcm',chave,bytes.subarray(0,12));
       dec.setAAD(contexto);
       dec.setAuthTag(bytes.subarray(12,28));
-      const [id,jwt,expira]=JSON.parse(Buffer.concat([dec.update(bytes.subarray(28)),dec.final()]).toString('utf8'));
+      const [id,jwt,expira,gestorAutorizado]=JSON.parse(Buffer.concat([dec.update(bytes.subarray(28)),dec.final()]).toString('utf8'));
       if(typeof id!=='string'||typeof jwt!=='string'||!Number.isSafeInteger(expira)||expira<=Date.now())return;
-      credenciais.set(id,{jwt,expira,destino:config.url});
+      credenciais.set(id,{jwt,expira,destino:config.url,gestorAutorizado:gestorAutorizado===true});
       return id as string;
     }catch{return}
   }
@@ -50,7 +50,7 @@ function sessao(req:Request,config:Config):Identidade {
     const iv=randomBytes(12);
     const enc=createCipheriv('aes-256-gcm',chave,iv);
     enc.setAAD(contexto);
-    const conteudo=Buffer.concat([enc.update(JSON.stringify([id,c.jwt,c.expira]),'utf8'),enc.final()]);
+    const conteudo=Buffer.concat([enc.update(JSON.stringify([id,c.jwt,c.expira,c.gestorAutorizado===true]),'utf8'),enc.final()]);
     const valor=Buffer.concat([iv,enc.getAuthTag(),conteudo]).toString('base64url');
     return nome+'='+valor+flags+Math.ceil((c.expira-Date.now())/1000);
   }

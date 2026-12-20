@@ -1,3 +1,4 @@
+import { emailAcesso } from './ambiente-online.server.ts';
 import type { Banco } from './homologacao.server.ts';
 import type { Identidade } from './conta.server.ts';
 
@@ -14,7 +15,7 @@ const campos=new Map<string,string[]>([
   ['painel',['loja']],['trocar',['loja','destino']],['ler',['loja']],['exportar',['loja']],
   ['salvar',['loja','nome','horarios']],['permissoes',['loja','id','permissoes']],
   ['suspender',['loja','id','substituto']],['reativar',['loja','id']],
-  ['convidar',['loja','nome','email','perfil']]
+  ['convidar',['loja','nome','email','perfil']],['cancelarConvite',['loja','id']]
 ]);
 
 // O módulo vem do handler, nunca do corpo enviado pelo navegador.
@@ -38,10 +39,13 @@ function simulacao(fn:string,acao:string,campos:unknown){
 }
 
 export function identidadeSupabase(banco:Banco,producao=false):Identidade{
-  function permitePainel(painel:unknown){
+  function permitePainel(painel:unknown,token:string){
     if(!painel||typeof painel!=='object')return false;
     const restrita='producaoRestrita' in painel&&painel.producaoRestrita===true;
-    return restrita===producao&&(!producao||('gestor' in painel&&painel.gestor===true));
+    if(!producao)return !restrita;
+    if(!restrita||!('gestor' in painel))return false;
+    if(painel.gestor===true)return banco.gestorAutorizado?.(token)===true;
+    return painel.gestor===false&&'cadastroEquipe' in painel&&painel.cadastroEquipe===true;
   }
   return async(d,token,contexto)=>{
     const acao=String(d.acao);
@@ -62,7 +66,22 @@ export function identidadeSupabase(banco:Banco,producao=false):Identidade{
           return {data:{...data,catalogo:[]}};
         return {data};
       }
-      if(producao&&acao==='convidar')return {status:403};
+      if(acao==='cadastrar'){
+        if(!producao||!banco.cadastrar||token)return {status:403};
+        const email=typeof d.email==='string'?d.email.trim().toLowerCase():'';
+        if(!emailAcesso(email))return {status:422,campo:'email'};
+        if(typeof d.senha!=='string'||Array.from(d.senha).length<8||Buffer.byteLength(d.senha)>72||
+          d.senha.includes('\0'))return {status:422,campo:'senha'};
+        if(Object.keys(d).some(k=>!['acao','email','senha'].includes(k)))return {status:422,campo:'acao'};
+        await banco.cadastrar(email,d.senha);
+        return {data:{cadastro:'confirmar'}};
+      }
+      if(acao==='cancelarConvite'&&!producao)return {status:403};
+      if(producao&&['convidar','cancelarConvite'].includes(acao)){
+        if(!token||!banco.gestorAutorizado?.(token))return {status:403};
+        if(acao==='convidar'&&(typeof d.email!=='string'||!emailAcesso(d.email.trim().toLowerCase())))
+          return {status:422,campo:'email'};
+      }
       if(['google','confirmar','recuperar','redefinir','todas','push'].includes(acao))return {status:403};
       if(acao==='entrar'){
         const sessao=await banco.entrar(String(d.email).trim(),String(d.senha));
@@ -70,7 +89,7 @@ export function identidadeSupabase(banco:Banco,producao=false):Identidade{
           const loja=await banco.rpc(sessao.token,'rp_entrar_conta');
           const painel=await banco.rpc(sessao.token,'rp_conta',{p_acao:'painel',p_dados:{}});
           if(!painel||typeof painel!=='object'||!('loja' in painel)||painel.loja!==loja)throw Error('Conta indisponível.');
-          if(!permitePainel(painel))throw new Response(null,{status:403});
+          if(!permitePainel(painel,sessao.token))throw new Response(null,{status:403});
           return {data:{painel},token:sessao.token};
         }catch(e){
           await banco.sair(sessao.token).catch(()=>{});
@@ -103,7 +122,7 @@ export function identidadeSupabase(banco:Banco,producao=false):Identidade{
       if(!permitidos)return {status:404};
       const p_dados=Object.fromEntries(permitidos.filter(k=>Object.hasOwn(d,k)).map(k=>[k,d[k]]));
       const painel=await banco.rpc(token,'rp_conta',{p_acao:acao,p_dados});
-      if(!permitePainel(painel))return {status:401};
+      if(!permitePainel(painel,token))return {status:401};
       return {data:{painel}};
     }catch(e){
       if(!(e instanceof Response))return {status:503};
