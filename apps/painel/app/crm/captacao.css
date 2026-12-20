@@ -1,0 +1,29 @@
+.cap-colunas,.cap-colunas aside,.cap-caixa form,.cap-grade{display:grid;gap:16px;min-width:0;align-items:start;grid-template-columns:minmax(0,1fr)}
+.cap-colunas{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.cap-caixa,.rp-crm details.cap-caixa{background:var(--panel);padding:clamp(16px,2vw,25px);border:1px solid var(--line);border-radius:17px;min-width:0;max-width:none;color:var(--text)}
+.cap-caixa summary{font-weight:700;cursor:pointer;font-size:17px}
+.cap-caixa h2{margin:0;font-size:22px}
+.cap-caixa p,.cap-caixa li{color:var(--muted);line-height:1.5;font-size:14px}
+.cap-caixa form{margin-top:18px}
+.cap-caixa form p{margin:0}
+.cap-grade{grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr))}
+.cap-caixa label{display:grid;gap:6px;font-size:14px;color:var(--muted);min-width:0}
+.cap-caixa label:has(input[type=checkbox]){display:flex;align-items:center;min-height:38px;cursor:pointer}
+.cap-caixa :is(input,select,textarea,fieldset){width:100%;max-width:100%;min-width:0}
+.cap-caixa input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.cap-caixa fieldset{border:1px solid var(--line);border-radius:12px}
+.cap-caixa legend{font-size:14px}
+.cap-caixa .cap-arquivo{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;padding:12px;position:relative;color:var(--text);cursor:pointer}
+.cap-arquivo input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.cap-arquivo:focus-within{outline:2px solid var(--accent)}
+.cap-simular{display:grid;gap:10px;background:var(--tint);padding:16px;border-radius:10px}
+.cap-coincidencia,.cap-previa{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;padding:15px;border-radius:11px}
+.cap-coincidencia{background:var(--honey);border:1px solid var(--warn)}
+.cap-coincidencia strong{color:var(--warn)}
+.cap-coincidencia button{justify-self:start;white-space:normal}
+.cap-coincidencia label:has(input){font-weight:600;color:var(--text);cursor:pointer}
+.cap-coincidencia input[type=checkbox]{min-height:18px;accent-color:var(--accent)}
+.cap-caixa button:disabled{cursor:not-allowed}
+.cap-previa{margin-top:12px;background:var(--tint);color:var(--accent)}
+.cap-caixa .cr-ok{margin-top:12px}
+@container crm (max-width:900px){.cap-colunas{grid-template-columns:minmax(0,1fr)}}

@@ -1,0 +1,90 @@
+.av-fluxo{
+  container-type:inline-size;
+  min-width:0;
+  overflow-wrap:anywhere;
+  --av-pad:clamp(16px,2vw,28px);
+}
+.av-fluxo :is(div,nav,fieldset,label,section,li){min-width:0}
+.av-fluxo :is(h3,h4,p,dl,dd,fieldset){margin:0}
+.av-fluxo button{white-space:normal;line-height:1.35}
+.av-fluxo button:disabled{cursor:not-allowed}
+.av-estrutura{display:grid;grid-template-columns:246px minmax(0,1fr);gap:18px;align-items:start}
+.av-etapas,.av-corpo{border:1px solid var(--line);border-radius:15px;background:var(--panel)}
+.av-etapas{display:grid;gap:4px;padding:10px}
+.av-etapas button{
+  display:flex;justify-content:start;gap:10px;text-align:left;padding:9px;min-height:48px;
+  border:1px solid transparent;background:transparent;color:var(--muted);font-size:13px;font-weight:500;
+}
+.av-etapas button:disabled{opacity:1;cursor:default}
+.av-etapas button span:last-child{display:none}
+.av-etapas button span:first-child{
+  display:grid;place-items:center;flex:none;width:26px;height:26px;background:var(--field);
+  border:1px solid var(--line);border-radius:50%;font-size:12px;font-weight:650;
+}
+.av-etapas button[aria-current]{background:var(--tint);color:var(--accent);font-weight:650}
+.av-etapas button[aria-current] span:first-child{background:var(--green);color:var(--ink);border-color:var(--green)}
+.av-corpo,.av-edicao{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+.av-corpo{padding:var(--av-pad)}
+.av-edicao{padding:0;border:0;gap:16px}
+.av-cabeca{display:grid;gap:6px}
+.av-cabeca h3{font-size:clamp(21px,2vw,26px);letter-spacing:-.03em;line-height:1.25;scroll-margin-block:110px}
+.av-barra,.av-opcoes,.av-busca,.av-acoes{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.av-barra{justify-content:space-between}
+.av-nota{font-size:14px;color:var(--muted)}
+.av-linha{grid-column:1/-1}
+.av-grade,.av-resumo{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr))}
+.av-edicao label{display:grid;gap:6px;font-weight:600;font-size:14px}
+.av-edicao :is(textarea,select,input:not([type=checkbox])){width:100%;min-width:0;font-weight:400}
+.av-edicao .et-moeda input{padding-left:40px}
+.av-edicao textarea{
+  display:block;font:inherit;font-size:15px;resize:vertical;border:1px solid var(--control);
+  background:var(--field);color:var(--text);border-radius:9px;padding:12px 14px;
+}
+.av-edicao textarea::placeholder{color:var(--muted)}
+.av-edicao :is(input,textarea)[aria-invalid=true]{border-color:var(--error)}
+.av-edicao .et-invalido{color:var(--error)}
+.av-busca{align-items:end}
+.av-busca label{flex:1 1 160px}
+.av-busca small{flex:1 1 190px;padding-bottom:3px}
+.av-opcoes{gap:8px 20px}
+.av-opcoes label{display:flex;align-items:center;min-height:44px;cursor:pointer}
+.av-opcoes input{margin:0;height:18px;min-height:18px;width:18px;accent-color:var(--focus)}
+.av-opcoes small{margin-left:auto}
+.av-servico{display:grid;align-items:end;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,.65fr) auto}
+.av-servico button{min-width:44px;padding-inline:10px}
+.av-simulador,.av-devolucao,.av-previsoes{display:grid;gap:10px;padding:16px;border-radius:12px;font-size:14px}
+.av-previsoes{background:var(--field)}
+.av-devolucao{color:var(--warn);background:var(--honey)}
+.av-simulador{background:var(--tint);color:var(--accent)}
+.av-simulador p,.av-previsoes p{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.av-simulador p:last-child{padding-top:12px;border-top:1px solid currentColor;font-weight:650}
+.av-simulador p:last-child strong{font-size:21px;letter-spacing:-.02em}
+.av-resumo dt{font-size:13px;color:var(--muted)}
+.av-resumo dd,.av-devolucao p{white-space:pre-wrap}
+.av-fotos{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,122px),1fr))}
+.av-fotos img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:9px}
+.av-acoes{padding-top:18px;border-top:1px solid var(--line);justify-content:flex-end}
+.av-acoes button:nth-last-child(3){margin-right:auto}
+.av-sucesso{font-size:14px;color:var(--accent)}
+@container (max-width:880px){
+  .av-estrutura{grid-template-columns:minmax(0,1fr);gap:12px}
+  .av-etapas{display:flex;gap:3px;padding:6px}
+  .av-etapas button{justify-content:center;min-height:48px;flex-direction:column;gap:2px;flex:1;background:var(--field);padding:4px 0}
+  .av-etapas button span:nth-child(2){display:none}
+  .av-etapas button span:last-child{display:block;font-size:11px}
+  .av-etapas button span:first-child{background:transparent;border:0}
+}
+@container (max-width:560px){
+  .av-etapas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .av-etapas button{min-height:44px;flex-direction:row;gap:2px}
+  .av-busca small{flex-basis:100%}
+  .av-servico{grid-template-columns:minmax(0,1fr) auto;gap:8px;background:var(--bg);border-radius:11px;padding:12px}
+  .av-servico label:first-child{grid-column:1/-1}
+  .av-acoes button{flex:1 1 130px}
+  .av-acoes button.primario{flex-basis:100%}
+  .av-opcoes small{margin:0;flex-basis:100%}
+  .av-acoes{gap:8px}
+}
+@media(forced-colors:active){
+  .av-etapas button[aria-current]{outline:2px solid Highlight}
+}

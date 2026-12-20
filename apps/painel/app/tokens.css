@@ -1,0 +1,85 @@
+:root {
+  color-scheme: dark;
+  --green: #34cd34;
+  --ink: #121212;
+  --black: #0a0a0a;
+  --cream: #f6ede4;
+  --bg: #121212;
+  --panel: #1c1c1c;
+  --field: #242424;
+  --text: #f6ede4;
+  --muted: #bbb5ae;
+  --line: #353535;
+  --control: #85817c;
+  --accent: #65dc65;
+  --focus: #34cd34;
+  --tint: #16351d;
+  --warn: #ffca68;
+  --honey: #402f14;
+  --error: #ff9187;
+  --blue: #86bfff;
+  --overlay: #000a;
+  --light-line: #444;
+  --menu-active: #12301a;
+  --menu-text: #bbb5ae;
+  --menu-mark: #65dc65;
+  --menu-alert: #ff9187;
+  --overdue: #412424;
+  --sky: #172f48;
+  --series: #65dc65;
+  --previous: #a39e97;
+  --placa-faixa: #174285;
+  --placa-fundo: #fff;
+  --placa-letra: #121212;
+}
+:root[data-theme="light"]{
+  color-scheme: light;
+  --bg: #f7f5f2;
+  --panel: #fff;
+  --field: #fbfaf8;
+  --text: #191919;
+  --muted: #59544f;
+  --line: #e0ddd9;
+  --control: #77736e;
+  --accent: #165f16;
+  --focus: #1e7a1e;
+  --tint: #e6f6e9;
+  --warn: #744500;
+  --honey: #fff1cf;
+  --error: #a51c17;
+  --blue: #23548c;
+  --overdue: #ffecea;
+  --sky: #e4f2ff;
+  --series: #1e7a1e;
+  --previous: #77736e;
+}
+@media(forced-colors:active){
+  :root,:root[data-theme="light"]{
+    color-scheme:light dark;
+    --bg:Canvas;
+    --panel:Canvas;
+    --field:Canvas;
+    --text:CanvasText;
+    --muted:CanvasText;
+    --accent:CanvasText;
+    --tint:Canvas;
+    --sky:Canvas;
+    --honey:Canvas;
+    --overdue:Canvas;
+    --blue:CanvasText;
+    --warn:CanvasText;
+    --error:CanvasText;
+    --menu-alert:CanvasText;
+    --light-line:CanvasText;
+    --focus:Highlight;
+    --line:CanvasText;
+    --control:ButtonText;
+    --green:ButtonFace;
+    --ink:ButtonText;
+    --black:Canvas;
+    --cream:CanvasText;
+    --menu-text:CanvasText;
+    --menu-active:Canvas;
+    --menu-mark:LinkText;
+  }
+}

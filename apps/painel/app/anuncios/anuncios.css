@@ -1,0 +1,38 @@
+.an-painel{display:grid;gap:20px;container-type:inline-size;overflow-wrap:anywhere}
+.an-painel :is(h3,h4){margin:0;line-height:1.25}
+.an-painel :is(article,section,div,label,select,input,form){min-width:0}
+.an-painel small{font-size:14px;color:var(--muted)}
+.an-painel a,.an-ok{color:var(--accent)}
+.an-painel button{white-space:normal;line-height:1.3}
+.an-painel button:disabled{cursor:not-allowed;opacity:.5}
+.an-linha{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.an-pontas{justify-content:space-between}
+.an-pilha,.an-linha label,.an-pilha form label{display:grid;gap:9px}
+.an-pilha{align-content:start}
+.an-abas{border-bottom:1px solid var(--line);padding-bottom:12px}
+.an-abas button{background:transparent;border-color:transparent;color:var(--muted)}
+.an-abas [aria-pressed=true],.an-selo[data-estado=Publicado]{background:var(--tint);color:var(--accent)}
+.an-caixa{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,2cqw,24px)}
+.an-caixa details{border-top:1px solid var(--line);padding-top:10px}
+.an-caixa details[open] summary{margin-bottom:10px}
+.an-caixa summary{font-weight:600}
+.an-grade,.an-dados{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:14px;align-items:start}
+.an-dados{grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch}
+.an-dados .an-caixa{display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:15px}
+.an-dados b{font-size:30px;letter-spacing:-.04em}
+.an-filtros label{flex:1 1 170px}
+.an-filtros label:first-child{flex-grow:2}
+.an-item{padding-top:16px;margin-top:6px;border-top:1px solid var(--line)}
+.an-carro{display:grid;align-items:center;grid-template-columns:minmax(175px,1fr) 2fr auto;gap:18px}
+.an-carro .an-linha{gap:14px}
+.an-selo{border-radius:7px;background:var(--field);font-size:13px;line-height:1.4;font-weight:600;padding:4px 9px;justify-self:start}
+.an-selo[data-estado="Na fila"]{color:var(--blue);background:var(--sky)}
+.an-selo[data-estado="Com erro"],.an-erro,.an-painel [role=alert]{color:var(--error);background:var(--overdue)}
+.an-selo[data-estado=Desatualizado],.an-atencao{color:var(--warn);background:var(--honey)}
+.an-erro,.an-atencao{padding:12px 16px;border-radius:10px}
+.an-texto{white-space:pre-wrap}
+.an-recado{position:fixed;bottom:18px;right:16px;width:max-content;max-width:min(calc(100vw - 32px),450px);display:flex;align-items:center;gap:14px;z-index:5;background:var(--tint);color:var(--accent);border-radius:12px;box-shadow:0 4px 20px var(--overlay);padding:8px 10px 8px 16px;pointer-events:none}
+.an-recado button{pointer-events:auto;font-size:21px;background:transparent;border-color:transparent}
+@container(max-width:1020px){.an-dados{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(max-width:810px){.an-carro{grid-template-columns:1fr}.an-carro button{justify-self:start}}
+@container(max-width:560px){.an-dados{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.an-abas{gap:2px}.an-abas button{padding-inline:8px}}

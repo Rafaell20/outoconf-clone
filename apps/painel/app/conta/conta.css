@@ -1,0 +1,48 @@
+.ca-barra .logo{color:var(--cream);text-decoration:none}
+.ca-barra .selo{white-space:nowrap}
+.ca-entrada{padding-block:38px;gap:6%}
+.ca-entrada .identidade h1{font-size:clamp(48px,6.3vw,86px)}
+.ca-entrada .carro{max-width:580px}
+.ca-acesso{gap:18px;padding:clamp(22px,3vw,40px)}
+.ca-acesso h2{line-height:1.15;letter-spacing:-.04em}
+.ca-acesso form,.ca-acesso label,.ca-senha,.ca-todas label{display:grid;min-width:0;gap:8px;margin:0}
+.ca-acesso form{gap:14px}
+.ca-acesso form button:not(.ca-texto){justify-content:center;min-height:48px}
+.ca-acesso input,.ca-todas input{width:100%;min-height:48px;font-size:16px}
+.ca-senha{position:relative}
+.ca-senha input{padding-right:96px}
+.ca-acesso .ca-texto{color:var(--accent);padding:2px;border:none;background:transparent;min-height:28px;font-size:14px;justify-self:end}
+.ca-senha .ca-texto{position:absolute;bottom:5px;right:10px;min-height:38px}
+.ca-acesso .contas{margin-top:5px;border-top:1px solid var(--line);padding-top:15px}
+.ca-acesso summary{font-weight:600;font-size:14px}
+.ca-acesso output{background:var(--tint);color:var(--accent);padding:12px;border-radius:10px;text-align:center;letter-spacing:.22em;font-size:24px;font-weight:700}
+.ca-link{color:var(--accent);text-underline-offset:4px}
+.ca-acesso .ca-erro,.ca-erro{color:var(--error);background:var(--overdue)}
+.ca-acesso .ca-info,.ca-info{color:var(--accent);background:var(--tint)}
+.ca-info,.ca-erro{padding:12px 16px;border-radius:10px}
+.ca-painel>.ca-erro,.ca-painel>.ca-info{margin-top:20px}
+.ca-espera,.ca-sessoes{max-width:740px;margin:38px auto;display:grid;gap:16px}
+.ca-sessoes h1{font-size:36px}
+.ca-sessoes p{color:var(--muted)}
+.ca-sessoes ul{display:grid;list-style:none;padding:0;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.ca-sessoes li,.ca-todas{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:18px;flex-wrap:wrap}
+.ca-sessoes li+li,.ca-todas{border-top:1px solid var(--line)}
+.ca-sessoes small{display:block;margin-top:4px}
+.ca-sessoes>button{justify-self:start}
+.ca-todas{align-items:end;padding-inline:0}
+.ca-todas label{flex:1;min-width:min(220px,100%)}
+@media(max-width:860px){
+  .ca-entrada{grid-template-columns:minmax(0,1fr);max-width:510px;gap:24px;padding:24px 0;min-height:0}
+  .ca-entrada .identidade{display:none}
+  .ca-barra .selo{display:none}
+}
+@media(max-width:520px){
+  .ca-barra{gap:6px}
+  .ca-barra button{padding-inline:9px}
+  .ca-barra .logo{font-size:11px}
+  .ca-barra .espaco{display:none}
+  .ca-barra .logo{margin-right:auto}
+  .ca-barra button:last-child svg{display:none}
+  .ca-barra .icone svg{display:block}
+  .ca-todas button{width:100%}
+}

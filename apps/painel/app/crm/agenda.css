@@ -1,0 +1,48 @@
+.rp-agenda,.ag-bloco,.ag-grade,.ag-registro{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;overflow-wrap:anywhere
+}
+.rp-agenda{container-type:inline-size}
+.rp-agenda :is(div,form,button,label,article,select,input,textarea){min-width:0;max-width:100%}
+.rp-agenda :is(h3,h4,p){margin:0}
+.rp-agenda h3{font-size:19px;letter-spacing:-.03em}
+.rp-agenda h4{font-size:16px}
+.rp-agenda small{display:block;line-height:1.5;color:var(--muted);font-size:13px}
+.rp-agenda summary{cursor:pointer;line-height:1.4;font-weight:600;padding-block:10px}
+.rp-agenda summary+.ag-grade{margin-top:14px}
+.ag-bloco{background:var(--panel);border:1px solid var(--line);padding:clamp(14px,2vw,22px);border-radius:14px}
+.ag-grade,.ag-registro{background:var(--bg);padding:14px;border-radius:10px}
+.ag-registro{gap:6px}
+.ag-registro p{font-size:14px}
+.rp-agenda label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.rp-agenda :is(select,input,textarea){width:100%;font-weight:400;font-size:14px}
+.rp-agenda textarea{display:block;resize:vertical;padding:10px 13px;color:var(--text);background:var(--field);border:1px solid var(--control);border-radius:9px;font-family:inherit}
+.rp-agenda label.ag-check{display:flex;gap:10px;align-items:center;cursor:pointer;min-height:44px}
+.rp-agenda .ag-check input{width:18px;height:18px;min-height:18px;flex:none;margin:0;padding:0;accent-color:var(--green)}
+.rp-agenda .et-moeda{display:block;position:relative}
+.rp-agenda .et-moeda span{position:absolute;top:50%;left:12px;transform:translateY(-50%);color:var(--muted)}
+.rp-agenda .et-moeda input{padding-inline-start:42px}
+.rp-agenda button{white-space:normal;line-height:1.3}
+.rp-agenda button:disabled{cursor:not-allowed}
+.rp-agenda button[aria-pressed=true]{background:var(--tint);border-color:var(--accent);color:var(--accent)}
+.ag-linha,.ag-acoes{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ag-linha{justify-content:space-between;gap:14px}
+.ag-linha>label{flex:1 1 190px}
+.ag-par{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ag-filtros button{padding:8px 12px;border-radius:22px;font-size:13px;min-height:40px}
+.ag-evento{border-top:1px solid var(--line);padding-top:14px;font-size:14px}
+.ag-evento>div:not(.ag-acoes){flex:1 1 140px}
+.rp-agenda .ag-aviso{color:var(--warn);font-weight:600}
+.rp-agenda .ag-passado{padding:12px 14px;border-radius:10px;background:var(--honey);font-size:14px}
+.rp-agenda [role=alert]{color:var(--error)}
+@container(max-width:560px){
+  .ag-linha>.ag-acoes{width:100%}
+  .ag-acoes button{flex:1 1 auto;font-size:13px;padding-inline:10px}
+  .ag-par{grid-template-columns:minmax(0,1fr)}
+  .ag-filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .ag-filtros button{font-size:12px}
+  .rp-agenda :is(select,input,textarea){font-size:16px}
+  .ag-grade{padding:10px}
+}
+@media(forced-colors:active){
+  .rp-agenda button[aria-pressed=true]{outline:2px solid Highlight}
+}

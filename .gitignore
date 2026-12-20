@@ -4,6 +4,7 @@
 !.env.example
 .vercel/
 .supabase/
+.piloto/
 supabase/.temp/
 supabase/.branches/
 *.pem
@@ -37,6 +38,11 @@ PRD.md
 Plano-RP-Motors.html
 *.zip
 *.xlsx
+*.xls
+*.xlsm
+*.csv
+*.pdf
+RP-Motors-Privado/
 *.har
 *.dump
 *.backup
@@ -46,3 +52,5 @@ exports/
 private/
 *.trace
 *.webm
+next-env.d.ts
+/apps/painel/public/brand/
