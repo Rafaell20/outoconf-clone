@@ -6,7 +6,7 @@ export class EmailNaoConfirmado extends Error {}
 
 type Config = { url:string; chave:string; piloto:boolean; producao?:boolean; origem?:string; acessos?:readonly string[] };
 type Operacao = 'rp_abrir_sessao'|'rp_sair'|'rp_custos'|'rp_cadastrar_custo'|'rp_pagar_custo'
-  |'rp_anuncios'|'rp_crm'|'rp_estoque'|'rp_financeiro_veiculo'|'rp_preparacao'|'rp_custos_conta'|'rp_pessoas'
+  |'rp_negociacoes'|'rp_anuncios'|'rp_crm'|'rp_estoque'|'rp_financeiro_veiculo'|'rp_preparacao'|'rp_custos_conta'|'rp_pessoas'
   |'rp_entrar_conta'|'rp_conta'|'rp_sessoes'|'rp_revogar';
 export type Banco = {
   validarSessao(token:string):void;
@@ -47,7 +47,8 @@ function falha(status:number) {
 export type Credencial={jwt:string;expira:number;destino:string;gestorAutorizado?:boolean};
 const locais = new Map<string,Credencial>();
 // Os detalhes do PostgREST podem conter valores. Aceitar apenas nomes conhecidos.
-const camposValidos=new Set(['edicao','versaoEstoque','conta','portal','preco','semContato','revisado','regra','intervalo','evento','quadro',
+const camposValidos=new Set(['pagamentos','desconto','servicos','descricaoServicos','entrega','lead',
+  'edicao','versaoEstoque','conta','portal','preco','semContato','revisado','regra','intervalo','evento','quadro',
   'resultado','ciclo','acessorios','pausa','vendedorAgenda','observacaoFinal','quitacao','tipoNegociacao','lote','destino','automacao','motivos','dias','meses','aceite','telefone','veiculo','configurar','acesso',
   'agenda','quando','vendedor','proposta','financiamento','negociacao','status','nota','outro','documento','nascimento','cpf',
   'ordem','responsavel','recebimento','despachante','observacao','itens',

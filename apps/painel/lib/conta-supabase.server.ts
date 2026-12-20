@@ -53,7 +53,7 @@ export function identidadeSupabase(banco:Banco,producao=false):Identidade{
       // O contexto é produzido pelo handler após a validação. Uma entrada de
       // veículo, por exemplo, também usa a ação "entrar".
       const fn=contexto?.estoque?({
-        anuncios:'rp_anuncios',crm:'rp_crm',preparacao:'rp_preparacao',
+        negociacoes:'rp_negociacoes',anuncios:'rp_anuncios',crm:'rp_crm',preparacao:'rp_preparacao',
         patio:'rp_estoque',financeiro:'rp_financeiro_veiculo'
       } as const)[contexto.estoque]:contexto?.pessoas?'rp_pessoas':contexto?.financeiro?'rp_custos_conta':null;
       if(fn){

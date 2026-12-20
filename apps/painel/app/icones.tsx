@@ -1,4 +1,5 @@
 const icones = {
+  negociacoes:'M3 7h17l-4-4m5 14H4l4 4M3 7v4m18 6v-4',
   anuncios:'M3 9h5l11-5v16L8 15H3zM8 9v6l2 6H6l-2-6m18-6v6',
   preparacao:'M8 5H4v16h16V5h-4M8 3h8v5H8zM8 14l3 3 5-6',
   pessoas:'M5 3h15v18H5zM3 7h3M3 12h3M3 17h3M15 9a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M9 17a3.5 3.5 0 0 1 7 0',

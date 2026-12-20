@@ -376,6 +376,9 @@ function Ficha({ fechar, abrir, mover, erro, aviso, ...props }: FichaProps) {
           {['assumir', 'aceitar', 'iniciar'].filter(a => permite(l, a)).map(a =>
             <button key={a} className="primario" type="button" disabled={ocupado}
               onClick={() => operar(a, destinatario(l))}>{titulos[a]}</button>)}
+          {p.gestor && !l.negociacao && ['Em atendimento', 'Proposta', 'Recontato', 'Visita'].includes(l.status) &&
+            <button type="button" className="primario" disabled={ocupado}
+              onClick={() => { window.location.hash = 'negociacoes?lead=' + l.id; }}>Iniciar negociação</button>}
           {proximas.length > 0 && l.status !== 'Pendente' && <select aria-label="Alterar status" value={l.status}
             disabled={ocupado} onChange={e => void mover(l, e.target.value)}>
             <option>{l.status}</option>

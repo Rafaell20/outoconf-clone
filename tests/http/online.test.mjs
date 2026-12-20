@@ -58,6 +58,9 @@ function simular(t,restricoes={},respostas={}){
       case '/rest/v1/rpc/rp_preparacao':
         return Response.json({code:'PT409',details:'chassi',message:'conteudo interno'},{status:409});
       case '/rest/v1/rpc/rp_pessoas':return Response.json({pessoas:[],contatos:[]});
+      case '/rest/v1/rpc/rp_negociacoes':
+        if(args.p_acao==='finalizar')return Response.json({code:'PT409',details:'versaoEstoque',message:'conteudo interno'},{status:409});
+        return Response.json({negociacoes:[],clientes:[],veiculos:[],leads:[]});
       case '/rest/v1/rpc/rp_crm':return Response.json({leads:[],equipe:[]});
       case '/rest/v1/rpc/rp_estoque':
         if(args.p_loja!=='1')return Response.json({code:'PT404'},{status:404});
@@ -559,4 +562,20 @@ test('F6-H07 · gestor encaminha convite de vendedor e cancela pendência no esc
     assert.deepEqual(chamadas.at(-1).args,{p_acao:acao,p_dados});
     assert.equal(chamadas.at(-1).auth,'Bearer '+jwt);
   }
+});
+
+test('F7-H01 · negociações na produção usam a identidade atual e explicam conflito de estoque',async t=>{
+  const {entrar,enviar,chamadas}=simular(t);
+  Object.assign(process.env,producao);
+  const headers=await entrar();
+  await enviar('negociacoes',listar,{},401);
+  const {data}=await enviar('negociacoes',listar,headers);
+  assert.deepEqual(data.negociacoes,[]);
+  assert.deepEqual(chamadas.at(-1).args,consulta);
+  const dados={id:randomUUID(),versao:2};
+  const {problema}=await enviar('negociacoes',{acao:'finalizar',dados},headers,409);
+  assert.match(problema.detail,/estoque/i);
+  assert.equal(problema.errors[0].campo,'versaoEstoque');
+  assert.doesNotMatch(problema.detail,/conteudo interno/i);
+  assert.deepEqual(chamadas.at(-1).args,{...consulta,p_acao:'finalizar',p_dados:dados});
 });

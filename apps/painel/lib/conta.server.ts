@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {lerJson,problema,protegerOrigem,resposta} from './http.ts';
 
 type Resultado={data?:unknown;status?:number;token?:string|null;campo?:string;emailNaoConfirmado?:boolean};
-export type Contexto={ip?:string;dispositivo?:string;atividade?:boolean;financeiro?:boolean;pessoas?:boolean;estoque?:'anuncios'|'crm'|'patio'|'financeiro'|'preparacao';loja?:string};
+export type Contexto={ip?:string;dispositivo?:string;atividade?:boolean;financeiro?:boolean;pessoas?:boolean;estoque?:'negociacoes'|'anuncios'|'crm'|'patio'|'financeiro'|'preparacao';loja?:string};
 type SessaoOnline={token?:string;cookie:(id:string|null)=>string};
 export type Identidade=((dados:Record<string,unknown>,token?:string,contexto?:Contexto)=>Promise<Resultado>) & {
   online?:SessaoOnline;
