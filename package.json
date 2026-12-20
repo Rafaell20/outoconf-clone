@@ -1,0 +1,41 @@
+{
+  "name": "gestao-revendas",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "scripts": {
+    "dev": "node scripts/serve.mjs --dev",
+    "demo": "node scripts/serve.mjs",
+    "piloto": "node scripts/serve.mjs --piloto",
+    "conta:supabase": "node --env-file=.env.producao.local scripts/serve.mjs --conta-supabase",
+    "homologacao": "node --env-file=.env.homologacao.local scripts/serve.mjs --homologacao",
+    "e2e:piloto": "playwright test --config=playwright.piloto.config.ts",
+    "build": "next build apps/painel --webpack",
+    "start": "next start apps/painel --hostname 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "lint": "node scripts/check-source.mjs",
+    "check:publicacao": "git ls-files --stage -z | node scripts/publicacao.mjs && git -c core.quotePath=false diff --cached --no-color --no-ext-diff --no-textconv --no-renames -p | node scripts/publicacao.mjs --preparado && git -c core.quotePath=false log --all --format=medium --no-color --no-ext-diff --no-textconv --no-renames -p | node scripts/publicacao.mjs --historico",
+    "test": "node --experimental-strip-types --test --experimental-test-isolation=none tests/unit/*.test.mjs",
+    "test:db": "node --experimental-strip-types --test --experimental-test-isolation=none tests/db/*.mjs",
+    "test:postgres": "node --experimental-strip-types --test --experimental-test-isolation=none tests/postgres/retomada.mjs",
+    "e2e": "playwright test",
+    "test:http": "node --experimental-strip-types --test --experimental-test-isolation=none tests/http/*.test.mjs"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.10",
+    "@playwright/test": "1.66.0",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3"
+  },
+  "type": "module"
+}

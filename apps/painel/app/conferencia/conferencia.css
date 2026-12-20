@@ -1,0 +1,21 @@
+.voltar{color:var(--cream);font-size:14px}
+.conferencia .nota{margin:16px 0}
+.entrada-arquivo{max-width:680px;padding:clamp(20px,4vw,46px);display:grid;gap:20px}
+.entrada-arquivo p{color:var(--muted)}
+.selecionar-arquivo{position:relative;display:inline-flex;width:fit-content;align-items:center;border-radius:9px;background:var(--green);color:var(--ink);padding:12px 18px;font-weight:650;cursor:pointer}
+.selecionar-arquivo:focus-within{outline:3px solid var(--focus);outline-offset:3px}
+.selecionar-arquivo input[type=file]{position:absolute;inset:0;pointer-events:none;opacity:0;width:100%;height:100%;cursor:pointer}
+.acoes{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.acoes strong,.paginacao span{margin-right:auto;overflow-wrap:anywhere}
+.quadro .acoes{padding:15px 20px}
+.quadro .acoes input{flex:1;min-width:min(230px,100%)}
+.paginacao{font-size:14px;background:var(--field);color:var(--muted)}
+.candidato{border-top:1px solid var(--line);padding:20px;display:grid;align-items:center;gap:16px;grid-template-columns:2fr 1fr 1fr auto;font-size:14px;overflow-wrap:anywhere}
+.candidato small{display:block;margin-top:4px}
+.alertas{color:var(--warn)}
+@media(max-width:780px){
+  .candidato{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .candidato div:first-child,.candidato button,.paginacao span{grid-column:1/-1;width:100%}
+  .acoes>*{flex:auto}
+  .acoes strong{width:100%}
+}

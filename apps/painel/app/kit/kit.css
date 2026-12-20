@@ -1,0 +1,39 @@
+.kit{padding:36px 0;width:92%;max-width:970px}
+.kit h1{font-size:34px}
+.kit p{color:var(--muted);margin-top:8px}
+.amostras{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;gap:22px;margin-top:26px}
+.amostras .quadro{margin:0;border-radius:12px}
+.capa-auto{display:grid;place-items:center;position:relative;aspect-ratio:4/3;background:var(--field);border-bottom:1px solid var(--line)}
+.capa-auto .carro{position:static;width:90%;margin:25px 0 0}
+.capa-auto>span:last-child{position:absolute;bottom:16px;right:20px;font-size:12px;color:var(--muted)}
+.placa{position:absolute;top:20px;left:20px;display:grid;background:var(--placa-fundo);color:var(--placa-letra);border:2px solid var(--placa-letra);border-radius:6px;text-align:center;font:bold 23px/1.28 Consolas,monospace;letter-spacing:.07em;min-width:132px;overflow:hidden}
+.placa span{background:var(--placa-faixa);color:var(--placa-fundo);font:700 10px/1.45 "Segoe UI",sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.ficha-auto,.amostra-kpi,.amostra-campo{padding:24px}
+.selos-auto,.selos-auto span,.preco-auto{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.selos-auto{margin:18px 0 20px}
+.selos-auto span{border-radius:30px;background:var(--tint);color:var(--accent);font-size:13px;font-weight:600;padding:5px 10px;gap:6px}
+.selos-auto span+span{background:var(--sky);color:var(--blue)}
+.selos-auto svg{width:16px;height:16px}
+.preco-auto{justify-content:space-between;border-top:1px solid var(--line);padding-top:16px}
+.preco-auto strong{display:block;font-size:23px;letter-spacing:-.03em}
+.amostra-kpi strong{display:block;font-size:36px;line-height:1.3}
+.amostra-kpi svg{width:100%;height:96px;margin:14px auto 0}
+.amostra-kpi b{color:var(--accent)}
+.amostra-kpi small{display:block;margin-top:12px}
+.amostras .amostra-campo{gap:10px;margin-top:18px}
+.amostra-campo .erro,.amostra-campo .mensagem{padding:0;font-size:14px}
+.amostra-campo input[aria-invalid=true]{border-color:var(--error)}
+@media(max-width:760px){
+  .kit{max-width:510px}
+  .amostras{grid-template-columns:minmax(0,1fr)}
+  .ficha-auto,.amostra-kpi,.amostra-campo{padding:18px}
+  .preco-auto button{flex:1}
+}
+@media(forced-colors:active){
+  .kit{background:Canvas;color:CanvasText}
+  .kit p,.kit .rotulo,.kit h1{color:CanvasText}
+  .kit .quadro,.placa,.selos-auto span{border:1px solid CanvasText}
+  .amostra-kpi path[stroke-width="1"]{display:none}
+  .amostra-kpi path,.carro path,.carro circle{stroke:CanvasText}
+  .amostra-kpi circle{fill:CanvasText}
+}

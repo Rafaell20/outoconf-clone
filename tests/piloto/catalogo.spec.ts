@@ -1,0 +1,33 @@
+import {test,expect} from '@playwright/test';
+
+test('F2-H01 · histórico, mês sem cotação e consulta independente da loja',async({page},info)=>{
+  await page.goto('/');
+  await page.getByLabel('E-mail',{exact:true}).fill('gestor@example.invalid');
+  await page.getByLabel('Senha',{exact:true}).fill('teste-local');
+  await page.getByRole('button',{name:'Entrar',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();
+  const menu=page.getByRole('button',{name:'Abrir menu'});
+  if(await menu.isVisible())await menu.click();
+  await page.getByRole('link',{name:'Catálogo',exact:true}).click();
+  const regiao=page.getByRole('region',{name:'Catálogo de veículos'});
+  const atual=regiao.getByRole('status');
+  await expect(atual).toContainText('77.650,00');
+  await page.screenshot({path:info.outputPath('catalogo.png'),fullPage:true});
+  await regiao.getByLabel('Mês de referência').selectOption('2026-11');
+  await regiao.getByRole('button',{name:'Consultar cotação'}).click();
+  await expect(atual).toContainText('Cotação indisponível');
+  await expect(atual).not.toContainText('R$');
+  await regiao.getByRole('button',{name:/Outubro de 2026/i}).click();
+  await expect(atual).toContainText('78.900,00');
+  await regiao.getByRole('combobox',{name:'Marca',exact:true}).selectOption('Trevano');
+  await expect(regiao.getByRole('button',{name:'Consultar cotação'})).toBeDisabled();
+  await expect(regiao.getByText(/Selecione Modelo para continuar/)).toBeVisible();
+  await regiao.getByLabel('Sem FIPE').check();
+  await expect(atual).toContainText('indisponível');
+  await regiao.getByLabel('Marca',{exact:true}).fill('Rascunho fictício');
+  await page.getByLabel('Loja ativa').selectOption('2');
+  await page.getByRole('button',{name:'Trocar loja'}).click();
+  await expect(regiao.getByLabel('Sem FIPE')).not.toBeChecked();
+  await expect(atual).toContainText('77.650,00');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+});

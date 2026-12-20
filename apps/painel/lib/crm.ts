@@ -1,0 +1,21 @@
+import type {Lote,Regras} from './crm-lotes.ts';
+export type PessoaCRM={id:string;nome:string};
+export type UsuarioCRM=PessoaCRM&{perfil?:string;disponivel:boolean};
+export type CarroCRM={id:string;placa:string;modelo:string;marca:string};
+export const quadros=['Vendas','Prospecção','Resgate'] as const;
+export const etapas=['Pendente','Em atendimento','Proposta','Recontato','Agendado','Visita','Sucesso','Insucesso','Descartado','Arquivado'] as const;
+export type Lead={
+  aceite?:string;automatico?:boolean;id:string;numero:number;nome:string;telefone:string;email:string;origem:string;mensagem:string;veiculo:string;
+  placa:string;cliente?:string;ciclo?:string;quadro:string;status:string;versao:number;responsavel:string|null;
+  criado:string;atualizado:string;tags:string[];notas:string[];historico:{quando:string;evento:string;autor:string}[];
+  acoes_permitidas:string[];outros:string[];resgate_de?:string;motivo?:string;finalizado?:string;negociacao?:string;
+  agenda?:{quando:string;tipo:string;vendedor:string;prorrogada?:boolean;confirmada?:boolean;encerrada?:boolean};
+  propostas?:{tipo:string;principal:number;forma?:string;veiculo:string;valor:number;entrada:number;quitacao?:number;financiamento?:string;parcelas?:number;quando:string}[];
+  visita?:string;vendedor?:string;observacaoFinal?:string;tipoNegociacao?:string;lojaOrigem?:string;
+};
+export type PainelCRM={importacao?:{novos:number;repetidos:number};leads:Lead[];loja?:string;podeCaptar?:boolean;gestor:boolean;usuario:string;equipe:UsuarioCRM[];clientes:PessoaCRM[];
+  veiculos:CarroCRM[];lotes:Lote[];agora:string;config:{acessos?:{usuario:string;quadro:string;acoes:string[]}[];etiquetas?:{nome:string;cor:string}[];motivos?:string[];modo?:string;negociacaoObrigatoria?:boolean;automacao?:Regras;origens?:string[];minutos?:number;[key:string]:unknown}};
+export type Operar=(acao:string,dados?:Record<string,unknown>)=>Promise<boolean>;
+export type PropsCRM={painel:PainelCRM;operar:Operar;ocupado:boolean};
+export type PropsLead=PropsCRM&{lead:Lead};
+export type PedirCRM=(acao:string,dados?:Record<string,unknown>)=>Promise<PainelCRM>;
