@@ -18,6 +18,8 @@ export type Devolucao={
 };
 export type Negociacao=CriarNegociacao&Consignacao&{
   margem?:number;
+  titulos?:{ordem:number;tipo:'Pagar'|'Receber';forma:string;valor:number;vencimento:string;
+    estado:'Pendente'|'Liquidado'|'Cancelado'|'Estornado'}[];
   id:string;numero:number;versao:number;estado:EstadoNegociacao;clienteNome:string;
   placa?:string;modelo?:string;preco:number;total:number;cicloEntrada?:string;
   historico:{estado:EstadoNegociacao;autor:string;quando:string;motivo?:string}[];

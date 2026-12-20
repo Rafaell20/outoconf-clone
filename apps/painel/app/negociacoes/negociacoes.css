@@ -145,6 +145,14 @@
 .ng-dialogo{overflow-wrap:anywhere}
 .ng-dialogo .ng-par>button[aria-label=Fechar]{padding:8px;min-height:40px;background:transparent;border-color:var(--line)}
 .ng-erro{background:var(--overdue)}
+.ng-concorrentes{display:flex;align-items:flex-start;gap:12px;padding:16px;border-radius:10px;color:var(--warn);background:var(--honey)}
+.ng-concorrentes ul{padding-block:6px;font-size:14px}
+.ng-concorrentes p{color:var(--text)}
+.ng-titulos{display:grid;gap:14px}
+.ng-titulos li{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding-block:14px;border-top:1px solid var(--line);font-size:14px}
+.ng-titulos li:last-child{border-bottom:1px solid var(--line)}
+.ng-titulos li>div{flex:1 1 180px}
+.ng-titulos li small{display:block}
 .rp-negocios .ng-erro,.ng-erro p,.rp-negocios .ng-negativo{color:var(--error)}
 .rp-negocios button.ng-negativo:hover:not(:disabled){border-color:var(--error);color:var(--error)}
 .rp-negocios .ng-aviso{color:var(--accent)}

@@ -135,8 +135,13 @@ test('F7-H01 · compra, venda e troca por ciclo, loja e sessão',async t=>{
   });
 
   const documentos=async n=>(await titulos()).filter(x=>x.negociacao===n.id);
-  const conferirTitulos=async(n,tipo,pagamentos)=>assert.deepEqual(await documentos(n),
-    pagamentos.map(({forma,valor})=>({negociacao:n.id,tipo,forma,valor,estado:'Pendente',liquidado_em:null})));
+  const conferirTitulos=async(n,tipo,pagamentos)=>{
+    assert.deepEqual(await documentos(n),
+      pagamentos.map(({forma,valor})=>({negociacao:n.id,tipo,forma,valor,estado:'Pendente',liquidado_em:null})));
+    const previstos=pagamentos.map((p,i)=>({...p,ordem:i+1,tipo,estado:'Pendente'}));
+    assert.deepEqual(n.titulos,previstos);
+    assert.deepEqual(ficha(await api(),n).titulos,previstos);
+  };
   await t.test('RP-026, QA-NEG-04 · troca paga apenas a diferença e vincula uma única entrada ao negócio',async()=>{
     const proposta={...troca,chave:id(19004),desconto:50000,servicos:25000,descricaoServicos:'Transferência',
       pagamentos:[pagamento(975000),pagamento(3000000,'Boleto')]};
@@ -147,6 +152,7 @@ test('F7-H01 · compra, venda e troca por ciclo, loja e sessão',async t=>{
     assert.equal(n.estado,'Em aprovação');
     const aprovada=await aprovar(n);
     assert.equal(aprovada.estado,'Aprovada');
+    assert.deepEqual(aprovada.titulos??[],[]);
     assert.ok(aprovada.versao>n.versao);
     await assert.rejects(finalizar(n),conflito);
     await assert.rejects(finalizar(aprovada,vendedor),negado);
@@ -172,6 +178,8 @@ test('F7-H01 · compra, venda e troca por ciclo, loja e sessão',async t=>{
     assert.equal((await titulos()).length,2);
     const ganho=(await crm()).leads.find(l=>l.id===lead.id);
     assert.equal(ganho.status,'Sucesso');
+    assert.equal(ganho.ciclo,saida);
+    assert.equal(ganho.veiculo,lead.veiculo);
     assert.equal(ganho.negociacao,finalizada.id);
     assert.equal(ganho.tipoNegociacao,'Troca');
     const p=await api();
@@ -256,6 +264,7 @@ test('F7-H01 · compra, venda e troca por ciclo, loja e sessão',async t=>{
     assert.equal(n.total,0);
     assert.equal(n.estado,'Finalizada');
     assert.deepEqual(await documentos(n),[]);
+    assert.deepEqual(n.titulos??[],[]);
     const ativos=await patio();
     assert.ok(!ativos.some(x=>x.id===ciclo));
     assert.ok(ativos.some(x=>x.id===n.cicloEntrada));

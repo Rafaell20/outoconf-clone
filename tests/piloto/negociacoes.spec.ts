@@ -29,14 +29,17 @@ async function preparar(p:Page,n:number){
     expect(r.status(),modulo+' '+acao).toBe(200);
     return (await r.json()).data;
   }
-  let documento='0000780'+String(n).padStart(2,'0');
-  for(let i=0;i<2;i++){
-    const soma=[...documento].reduce((s,d,j)=>s+Number(d)*(documento.length+1-j),0);
-    documento+=String((soma*10%11)%10);
+  async function pessoa(numero:number){
+    let documento='0000780'+String(numero).padStart(2,'0');
+    for(let i=0;i<2;i++){
+      const soma=[...documento].reduce((s,d,j)=>s+Number(d)*(documento.length+1-j),0);
+      documento+=String((soma*10%11)%10);
+    }
+    const nome='Cliente sintético de negociação '+numero;
+    const pessoas=await api('pessoas','salvar',{tipo:'PF',nome,documento,telefone:'',email:'',nascimento:null,detalhes:{}});
+    return pessoas.pessoas.find((c:{nome:string})=>c.nome===nome) as {id:string;nome:string};
   }
-  const nome='Cliente sintético de negociação '+n;
-  const pessoas=await api('pessoas','salvar',{tipo:'PF',nome,documento,telefone:'',email:'',nascimento:null,detalhes:{}});
-  const cliente=pessoas.pessoas.find((c:{nome:string})=>c.nome===nome).id;
+  const {nome,id:cliente}=await pessoa(n);
   const placa='RNG7A'+n;
   const estoque:PainelEstoque=await api('estoque','entrar',{chave:randomUUID(),modalidade:'Compra',
     tipo:'Carro',placa,chassi:chassi(n),marca:'Marca interna',modelo:'Serra',versaoModelo:'1.6',
@@ -47,7 +50,7 @@ async function preparar(p:Page,n:number){
   if(await menu.isVisible())await menu.click();
   await p.getByRole('link',{name:'Negociações',exact:true}).click();
   await expect(botao(p,'Nova negociação')).toBeEnabled();
-  return {nome,cliente,ciclo,placa,patio:():Promise<PainelEstoque>=>api('estoque','listar')};
+  return {nome,cliente,ciclo,placa,pessoa,api,patio:():Promise<PainelEstoque>=>api('estoque','listar')};
 }
 async function iniciar(p:Page,tipo:string,cliente:string,ciclo?:string){
   await botao(p,'Nova negociação').click();
@@ -92,11 +95,18 @@ test('F7-H01 · QA-NEG-04 · troca, duas parcelas, aprovação e movimentação 
   await expect(area(p)).toContainText(/R\$\s*40\.000,00/);
   await avancar(p);
   await seletor(p,'Forma 1').selectOption('PIX');
-  await campo(p,'Valor 1').fill('10000');
+  const primeira=campo(p,'Valor 1');
+  await primeira.click();
+  await expect(primeira).toHaveValue('40.000,00');
+  await expect.poll(()=>primeira.evaluate(el=>[(el as HTMLInputElement).selectionStart,(el as HTMLInputElement).selectionEnd]))
+    .toEqual([0,'40.000,00'.length]);
+  await p.keyboard.type('10000');
   await botao(p,'Adicionar parcela').click();
+  await expect(primeira).toHaveValue('10.000,00');
   await seletor(p,'Forma 2').selectOption('Duplicata');
   await campo(p,'Valor 2').fill('29999,99');
   await campo(p,'Vencimento 2').fill('2032-09-01');
+  await expect(campo(p,'Valor 2')).toHaveValue('29.999,99');
   await avancar(p);
   await expect(area(p).getByRole('alert')).toContainText(/0,01/);
   await campo(p,'Valor 2').fill('30000');
@@ -136,9 +146,62 @@ test('F7-H01 · QA-NEG-04 · troca, duas parcelas, aprovação e movimentação 
   await expect(area(p).getByRole('list',{name:'Lista de negociações'}).getByRole('listitem')).toHaveCount(1);
   await botao(p,'Abrir negociação '+pedido.numero).click();
   await expect(area(p).getByRole('heading',{name:'Histórico'})).toBeVisible();
+  await expect(area(p).getByRole('heading',{name:'Títulos da negociação'})).toBeVisible();
+  const titulos=area(p).getByRole('list',{name:'Títulos da negociação'}).getByRole('listitem');
+  await expect(titulos).toHaveCount(2);
+  await expect(titulos.nth(0)).toContainText(/10\.000,00/);
+  await expect(titulos.nth(1)).toContainText(/30\.000,00/);
+  await expect(titulos.nth(1)).toContainText('01/09/2032');
+  await expect(titulos.nth(1)).toContainText('Duplicata');
+  for(const i of [0,1]){
+    await expect(titulos.nth(i)).toContainText('Receber');
+    await expect(titulos.nth(i)).toContainText('Pendente');
+  }
+  await expect(area(p)).toContainText('Vencimentos');
+  await expect(area(p)).toContainText(/despesas/i);
   await expect(area(p)).toContainText('Entregar com a segunda chave');
   await largura(p);
   await p.screenshot({path:info.outputPath('historico-troca.png'),fullPage:true});
+});
+
+test('F7-H01 · o resumo avisa sobre outra proposta do mesmo veículo sem impedir o envio',async({page:p},info)=>{
+  test.setTimeout(90000);
+  const n=31+['desktop','tablet','celular'].indexOf(info.project.name);
+  const {cliente,ciclo,api,pessoa,patio}=await preparar(p,n);
+  const outro=await pessoa(n+50);
+  const v=(await patio()).veiculos.find(x=>x.id===ciclo)!;
+  const chave=randomUUID();
+  const criacao:PainelNegociacoes=await api('negociacoes','criar',{chave,tipo:'Venda',ciclo,versaoEstoque:v.versao,
+    cliente:outro.id,desconto:0,servicos:0,pagamentos:[{forma:'PIX',valor:v.venda,vencimento:'2032-09-01'}]});
+  const anterior=criacao.negociacoes.find(x=>x.chave===chave)!;
+  await p.reload();
+  await iniciar(p,'Venda',cliente,ciclo);
+  await avancar(p);
+  await avancar(p);
+  await seletor(p,'Forma 1').selectOption('PIX');
+  await campo(p,'Valor 1').fill('10000');
+  await botao(p,'Adicionar parcela').click();
+  await expect(campo(p,'Valor 2')).toHaveValue('50.000,00');
+  await seletor(p,'Forma 2').selectOption('TED');
+  await campo(p,'Valor 2').fill('20000');
+  await botao(p,'Adicionar parcela').click();
+  await expect(campo(p,'Valor 3')).toHaveValue('30.000,00');
+  await seletor(p,'Forma 3').selectOption('Boleto');
+  await campo(p,'Valor 3').fill('29999,99');
+  await area(p).getByRole('group',{name:'Parcela 3'}).getByRole('button',{name:'Completar saldo'}).click();
+  await expect(campo(p,'Valor 3')).toHaveValue('30.000,00');
+  await expect(area(p)).toContainText('Total distribuído');
+  await avancar(p);
+  await avancar(p);
+  const aviso=area(p).getByRole('status').filter({hasText:'Já existe proposta para este veículo.'});
+  await expect(aviso).toContainText('#'+String(anterior.numero).padStart(4,'0'));
+  await expect(aviso).toContainText('Em aprovação');
+  await largura(p);
+  const criadas=await resposta(p,'criar','Enviar para aprovação');
+  expect(criadas.negociacoes.filter(x=>x.ciclo===ciclo&&x.estado==='Em aprovação')).toHaveLength(2);
+  expect(criadas.negociacoes.find(x=>x.ciclo===ciclo&&x.cliente===cliente)?.pagamentos.map(p=>p.valor))
+    .toEqual([1000000,2000000,3000000]);
+  expect((await patio()).veiculos.some(x=>x.id===ciclo)).toBe(true);
 });
 
 test('F7-H01 · serviços na venda, motivo do cancelamento e compra sem saída',async({page:p},info)=>{
