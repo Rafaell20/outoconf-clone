@@ -27,7 +27,7 @@ O simulador de Auth e da API de dados escuta em loopback. O PostgreSQL local usa
 - O servidor local persistente verifica prazos e lotes a cada minuto e processa as regras diárias enquanto estiver ligado. A execução de teste usa relógio de São Paulo. A base temporária exercita as mesmas operações sob controle dos testes.
 - Em **Pessoas** e **Estoque**, os exemplos abrem a prévia do Excel antes da confirmação. Use as oficinas de exemplo em Pessoas para testar os fornecedores da preparação.
 
-Os canais, o vínculo da negociação e o pós-venda são simulações. Nenhum parceiro recebe dados. A fila opcional de integração conserva eventos de mudança de etapa para testar o consumidor local. O modo remoto continua restrito à conta.
+Os canais, o vínculo da negociação e o pós-venda são simulações. Nenhum parceiro recebe dados. A fila opcional de integração conserva eventos de mudança de etapa para testar o consumidor local. A configuração online é descrita na seção da Vercel.
 
 Ao digitar telefone ou e-mail já visível para o perfil, abra a ficha encontrada ou confirme o novo interesse. A prévia da importação separa os identificadores já recebidos dos novos. Essa conferência se repete ao salvar. O total de atendimentos ativos exclui os arquivados. Um aviso precede o registro de compromisso passado.
 
@@ -127,6 +127,26 @@ No Windows local, a suíte Playwright usa o Google Chrome instalado. Em CI e nos
 Use a raiz do repositório como **Root Directory**. O comando `npm run build` compila `apps/painel`. O arquivo `vercel.json` indica ao Next.js na Vercel onde encontrar `apps/painel/.next`. Depois de compilar, execute `node scripts/verificar-build.mjs` para validar a saída e a rota da API, como no CI.
 
 Sem configuração, a página pública fica em **Acesso restrito**. O deploy não cria usuários. O piloto e as contas de demonstração são exclusivos do ambiente local.
+
+### Produção restrita a dois gestores
+
+Configure apenas um projeto na Vercel. Em **Production**, habilite as variáveis de sistema e defina as cinco variáveis abaixo no servidor.
+
+| Variável | Valor |
+|---|---|
+| `RP_AMBIENTE` | `producao` |
+| `RP_ACESSOS` | Dois e-mails individuais distintos, separados por vírgula |
+| `SUPABASE_URL` | URL HTTPS do projeto dedicado |
+| `SUPABASE_PUBLISHABLE_KEY` | Chave publicável desse projeto |
+| `RP_SESSAO_CHAVE` | 32 bytes aleatórios em 64 caracteres hexadecimais, mantidos em segredo |
+
+Use o domínio estável definido por `VERCEL_PROJECT_PRODUCTION_URL`. Se houver domínio próprio verificado, use `RP_ORIGEM` com a origem HTTPS exata, sem caminho nem barra final. Deixe `RP_DEMO` e `RP_SIMULAR_PUSH` ausentes. Faça novo deploy após salvar. A alteração da lista de acesso invalida os cookies anteriores no novo deploy.
+
+Aplique as migrações em ordem. Mantenha `app_private` e `conferencia` fora da API de dados. Ative `producao_restrita` na revenda dedicada antes de cadastrar os vínculos. Confirme os dois e-mails no Auth. Associe os UUIDs aos usuários ativos, à equipe de perfil Revenda e aos vínculos ativos com `gerencia_custos` e `acesso_producao` 1 e 2 na mesma transação. Para retirar um acesso, remova sua posição no banco. Isso revoga as sessões da unidade. Atualize a lista do servidor quando houver substituição.
+
+O painel usa dados reais. O estoque e as avaliações usam identificação manual. O CRM recebe cadastros e planilhas manuais. Anúncios permitem salvar rascunhos. Convites, consultas pagas, publicação em portais e demais simulações externas ficam bloqueados. O agendador do piloto local não roda na Vercel.
+
+Teste o build em loopback com `npx playwright test --config=playwright.producao.config.ts`. No domínio publicado, confira os dois acessos individuais, encerramento e revogação. Preserve os dados do piloto apenas no ambiente local.
 
 ### Homologação online com Supabase
 

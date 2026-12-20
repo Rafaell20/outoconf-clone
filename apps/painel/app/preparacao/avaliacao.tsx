@@ -11,6 +11,7 @@ import Fotos from '../estoque/fotos';
 import { baseEntrada, Dinheiro, Perda } from '../estoque/valores';
 import '../estoque/estoque.css';
 import './avaliacao.css';
+import {useProducao} from '../producao';
 
 type Props = { atual: Avaliacao | null; painel: PainelPreparacao; ocupado: boolean; operar: OperarAvaliacao };
 type Estimativa = { descricao: string; texto: string };
@@ -42,6 +43,7 @@ function Identificacao({ v, alterar, duplicada, erro, indicar }: {
   indicar: (erro: ErroIdentificacao) => void;
 }) {
   const [aviso, informar] = useState('');
+  const producao=useProducao();
   const avisoPlaca = duplicada || (erro?.campo === 'placa' ? erro.motivo : '');
   const avisoChassi = erro?.campo === 'chassi' ? erro.motivo : '';
   function buscar() {
@@ -61,11 +63,11 @@ function Identificacao({ v, alterar, duplicada, erro, indicar }: {
   return <div className="av-grade">
     <div className="av-busca av-linha">
       <label>Placa<input id="av-placa" aria-invalid={!!avisoPlaca} aria-describedby={avisoPlaca ? 'av-erro-placa' : undefined}
-        value={v.placa} placeholder="RPT1A23" maxLength={8} onChange={e => {
+        value={v.placa} placeholder={producao?'ABC1D23':'RPT1A23'} maxLength={8} onChange={e => {
         alterar({ ...v, placa: e.target.value.toUpperCase() }); informar('');
       }} /></label>
-      <button type="button" onClick={buscar}><Icone nome="busca" />Buscar placa</button>
-      <small>Use RPT1A23 para consultar o catálogo fictício.</small>
+      {!producao&&<button type="button" onClick={buscar}><Icone nome="busca" />Buscar placa</button>}
+      <small>{producao?'Cadastro manual · Preencha a identificação do veículo.':'Use RPT1A23 para consultar o catálogo fictício.'}</small>
     </div>
     {aviso && !avisoPlaca && !avisoChassi && <p role="status" className="av-linha av-nota">{aviso}</p>}
     {avisoPlaca && <p id="av-erro-placa" role="alert" className="av-linha et-erro">{avisoPlaca}</p>}
@@ -88,7 +90,7 @@ function Identificacao({ v, alterar, duplicada, erro, indicar }: {
       <label><input type="checkbox" checked={v.zeroKm} onChange={e => alterar({ ...v, zeroKm: e.target.checked, km: e.target.checked ? 0 : v.km })} />Zero km</label>
       <label><input type="checkbox" checked={v.autopropelido} onChange={e => alterar({ ...v, autopropelido: e.target.checked,
         serie: e.target.checked ? v.serie : '', motor: e.target.checked ? v.motor : '' })} />Autopropelido</label>
-      <small>{v.semFipe ? 'Cadastro livre · Sem FIPE' : 'Catálogo de teste'}</small>
+      <small>{producao?'Sem consulta à FIPE':v.semFipe ? 'Cadastro livre · Sem FIPE' : 'Catálogo de teste'}</small>
     </div>
     {v.autopropelido && <>{campo('serie', 'Número de série')}{campo('motor', 'Motor')}<small>Informe a série ou o motor.</small></>}
   </div>;
@@ -159,6 +161,7 @@ export default function Avaliar(props: Props) {
 }
 
 function Rascunho({ atual, painel, ocupado, operar, id }: Props & { id: string }) {
+  const producao=useProducao();
   const ciclo = !!atual?.ciclo;
   const analisar = atual?.status === 'Em aprovação';
   const [rascunho, alterar] = useState<Veiculo>(atual?.veiculo ?? inicial);
@@ -334,7 +337,7 @@ function Rascunho({ atual, painel, ocupado, operar, id }: Props & { id: string }
           </>}
           {etapa === 9 && <>
             <Revisao v={v} laudo={laudo} cliente={proprietario?.nome ?? (laudo.cliente?'Cadastro inativo':'')} />
-            <p className="av-nota">No piloto, o mesmo gestor pode solicitar e aprovar a avaliação. O histórico registra o autor de cada ação.</p>
+            <p className="av-nota">{producao?'O mesmo gestor pode solicitar e aprovar a avaliação.':'No piloto, o mesmo gestor pode solicitar e aprovar a avaliação.'} O histórico registra o autor de cada ação.</p>
             {!analisar && alterouCliente && <p className="av-devolucao" role="status">Salve o rascunho para confirmar a mudança de cliente antes de solicitar aprovação.</p>}
             {duplicada && <p role="alert" className="et-erro">{duplicada}</p>}
             <p className="av-nota">{ciclo ? 'A aprovação mantém a entrada atual no estoque.' :

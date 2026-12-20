@@ -5,6 +5,7 @@ import {etapas,quadros,type PropsCRM} from '../../lib/crm';
 import {instante,motivosInsucesso,tiposProposta} from '../../lib/crm-agenda';
 import {previaLote,regrasIniciais,type Destino,type Filtros,type Lote,type Regras} from '../../lib/crm-lotes';
 import './lotes.css';
+import {useProducao} from '../producao';
 
 const opcoes=(valores:readonly string[])=>valores.map(v=><option key={v}>{v}</option>);
 const distintos=(itens:string[])=>[...new Set(itens.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
@@ -60,6 +61,7 @@ function Historico({painel,operar,ocupado}:PropsCRM){
 }
 
 function Confirmar(p:PropsCRM){
+  const producao=useProducao();
   const {painel,operar,ocupado}=p;
   const [f,filtrar]=useState<Filtros>({quadro:'Vendas',status:'Todos'});
   const [d,alterar]=useState<Destino>({tipo:'Transferir',quadro:'Vendas',responsavel:null,pendente:false});
@@ -73,7 +75,7 @@ function Confirmar(p:PropsCRM){
   async function gravar(){
     if(pedido&&await operar('lote',pedido)){
       revisar(undefined);
-      avisar('Lote confirmado. O piloto processa a fila a cada minuto. Para antecipar, use Processar lote.');
+      avisar(producao?'Lote confirmado. Use Processar lote para aplicar as alterações.':'Lote confirmado. O piloto processa a fila a cada minuto. Para antecipar, use Processar lote.');
     }
   }
   return <form className="lt-caixa" onSubmit={e=>{
@@ -131,9 +133,9 @@ function Confirmar(p:PropsCRM){
         {d.status==='Sucesso'&&<>
           <label>Vendedor<select required value={d.vendedor??''} onChange={e=>alterar({...d,vendedor:e.target.value})}>
             <option value="">Selecione</option>{equipe}</select></label>
-          <label>Vínculo simulado por atendimento<select required={painel.config.negociacaoObrigatoria}
+          {!producao&&<label>Vínculo simulado por atendimento<select required={painel.config.negociacaoObrigatoria}
             value={d.tipoNegociacao??''} onChange={e=>alterar({...d,tipoNegociacao:e.target.value})}>
-            <option value="">Sem vínculo</option>{opcoes(tiposProposta)}</select></label>
+            <option value="">Sem vínculo</option>{opcoes(tiposProposta)}</select></label>}
         </>}
       </>}
     </fieldset>
@@ -159,9 +161,10 @@ function Confirmar(p:PropsCRM){
 }
 
 function Automacoes(p:PropsCRM){
+  const producao=useProducao();
   const {painel,operar,ocupado}=p;
   const salva=painel.config.automacao;
-  const [r,mudar]=useState<Regras>(salva??regrasIniciais);
+  const [r,mudar]=useState<Regras>(()=>producao?{...(salva??regrasIniciais),posVenda:false,aceite:false}:salva??regrasIniciais);
   const ultima=salva?.ultima;
   const alterada=!salva||(Object.keys(regrasIniciais) as (keyof Regras)[]).some(campo=>
     JSON.stringify(r[campo])!==JSON.stringify(salva[campo]));
@@ -180,7 +183,7 @@ function Automacoes(p:PropsCRM){
     if(!bloqueado)void operar('configurarAutomacao',{regras:r});
   }}>
     <h3>Automações da loja</h3>
-    <p>O piloto executa as regras diariamente enquanto está ligado, no horário de São Paulo. O simulador cria atendimentos internos e registra o pós-venda sem enviar mensagens.</p>
+    <p>{producao?'Salve as regras e use Executar agora para criar atendimentos internos. Mensagens de pós-venda indisponíveis até a conexão de um provedor.':'O piloto executa as regras diariamente enquanto está ligado, no horário de São Paulo. O simulador cria atendimentos internos e registra o pós-venda sem enviar mensagens.'}</p>
     <fieldset disabled={ocupado} className="lt-campos">
       <legend>Resgate e prospecção</legend>
       {marcar('resgate','Resgatar insucessos')}
@@ -211,7 +214,8 @@ function Automacoes(p:PropsCRM){
       {marcar('compra','Aniversário da compra')}
       {marcar('financiamento','Aniversário do financiamento')}
     </fieldset>
-    <small>Compra e financiamento usam a data de sucesso no CRM e a última proposta, em simulação.</small>
+    <small>Compra e financiamento usam a data de sucesso no CRM e a última proposta{producao?'':', em simulação'}.</small>
+    {!producao&&<>
     <fieldset disabled={ocupado} className="lt-campos">
       <legend>Pós-venda simulado</legend>
       {marcar('posVenda','Simular pós-venda')}
@@ -224,6 +228,7 @@ function Automacoes(p:PropsCRM){
         {marcar('aceite','Aceito os riscos da simulação de pós-venda')}
       </>}
     </fieldset>
+    </>}
     {faltaMotivo&&<p className="lt-aviso">Escolha ao menos um motivo de insucesso.</p>}
     {r.posVenda&&!r.aceite&&<p className="lt-aviso">Confirme o aceite de risco para salvar o pós-venda.</p>}
     <div className="lt-acoes">
@@ -232,7 +237,7 @@ function Automacoes(p:PropsCRM){
       {alterada&&<small>Salve as regras antes de executar.</small>}
     </div>
     {ultima&&<p role="status">Última execução em {instante(ultima.quando)} · {quantidade(ultima.criados,'atendimento criado','atendimentos criados')}
-      {' · '}{quantidade(ultima.mensagens,'mensagem simulada','mensagens simuladas')}</p>}
+      {!producao&&' · '+quantidade(ultima.mensagens,'mensagem simulada','mensagens simuladas')}</p>}
   </form>;
 }
 

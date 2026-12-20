@@ -9,6 +9,7 @@ import dynamic from 'next/dynamic';
 import { Icone, PerfilVeiculo } from './icones';
 import { Marca, Navegacao, telaAtual, type Tela } from './navegacao';
 import { Visao, Vencimentos } from './visao';
+import {useProducao} from './producao';
 import { dataBR, nomeMes, vencido } from '../lib/visao';
 import './conferencia/conferencia.css';
 import './navegacao.css';
@@ -22,6 +23,7 @@ type Ambiente = 'piloto'|'homologacao'|null;
 type AcessoUnico=Acesso & {versao:string;erro:string;verificar:()=>Promise<boolean>};
 export default function Painel({local,marca,ambiente,acessoUnico}:{local:boolean;marca:boolean;ambiente:Ambiente;acessoUnico?:AcessoUnico}){
   const inicio:Tela=ambiente?'visao-geral':'custos';
+  const producao=useProducao();
   const permiteArquivo=local||ambiente==='piloto';
   const [tela,abrirTela]=useState<Tela>(inicio);
   const [planilha,manterPlanilha]=useState(false);
@@ -31,7 +33,7 @@ export default function Painel({local,marca,ambiente,acessoUnico}:{local:boolean
   const [grupo,agrupar]=useState('');
   const rota=ambiente?'/api/custos':'/api/custos?loja=A';
   const acesso=ambiente?'/api/sessao':'/api/demo';
-  const selo=ambiente==='piloto'?'Banco local de teste':ambiente?'Homologação':'Demonstração local';
+  const selo=producao?'Produção':ambiente==='piloto'?'Banco local de teste':ambiente?'Homologação':'Demonstração local';
   const [loja,definirLoja]=useState('A');
   const versao=useRef<string|null>(null);
   const geracao=useRef(0);
@@ -98,10 +100,10 @@ export default function Painel({local,marca,ambiente,acessoUnico}:{local:boolean
     if (!local && !ambiente) return;
     let vivo=true;
     carregar()
-      .catch(e=>{if(vivo && e.status!==401) avisar('Não foi possível recuperar a sessão de teste.')})
+      .catch(e=>{if(vivo && e.status!==401) avisar(producao?'Não foi possível recuperar a sessão.':'Não foi possível recuperar a sessão de teste.')})
       .finally(()=>{if(vivo)ocupar(false)});
     return ()=>{vivo=false;geracao.current++};
-  },[local,ambiente]);
+  },[local,ambiente,producao]);
 
   useEffect(()=>{
     if(!logado)return;
@@ -169,7 +171,7 @@ export default function Painel({local,marca,ambiente,acessoUnico}:{local:boolean
         : await api<Custo>(rota,'POST',{...dados,chave:chave.current});
       lista(anteriores=>item.excluido?anteriores.filter(v=>v.id!==item.id):selecionado?
         anteriores.map(v=>v.id===item.id?item:v):[item,...anteriores.filter(v=>v.id!==item.id)]);
-      informar(ambiente?({pagar:'Pagamento de teste registrado.',cadastrar:'Custo de teste salvo.',
+      informar(ambiente?({pagar:producao?'Pagamento registrado.':'Pagamento de teste registrado.',cadastrar:producao?'Custo salvo.':'Custo de teste salvo.',
         editar:'Custo atualizado.',excluir:'Custo excluído. O histórico foi preservado.',
         estornar:'Pagamento estornado. O custo voltou a ficar pendente.',historico:''})[operacao]:
         (selecionado?'Pagamento registrado na demonstração.':'Custo cadastrado na demonstração.'));
@@ -254,7 +256,7 @@ export default function Painel({local,marca,ambiente,acessoUnico}:{local:boolean
           <div className={'kpi '+icon} key={label}><div><Icone nome={icon}/>{label}</div><strong>{moeda(n)}</strong></div>)}
       </section>
       <details><summary>Como calculamos o total gerencial</summary>
-        <p>Simulação da regra observada. Para cada mês, entram 100% das demais categorias e 50% de cada grupo abaixo. Arredondamos meio centavo para cima por grupo e mês. Pagamentos permanecem integrais.</p>
+        <p>{!producao&&'Simulação da regra observada. '}Para cada mês, entram 100% das demais categorias e 50% de cada grupo abaixo. Arredondamos meio centavo para cima por grupo e mês. Pagamentos permanecem integrais.</p>
         {(['preparacao','garantia'] as const).map(k=>{
           const grupo=resumo(periodoAtivo.filter(i=>i.categoria===k));
           return <p key={k}><b>{categorias[k]}</b> · {moeda(grupo.integral)} integral · {moeda(grupo.gerencial)} no resumo · {moeda(grupo.integral-grupo.gerencial)} de diferença</p>;
@@ -288,7 +290,7 @@ export default function Painel({local,marca,ambiente,acessoUnico}:{local:boolean
           <button disabled={ocupado} onClick={()=>mostrar(null)}>Cadastrar primeiro custo</button></div>:
           !visiveis.length&&<div className="vazio"><p>Nenhum custo corresponde aos filtros.</p></div>}
       </section>
-      <p className="nota">Os totais consideram a competência selecionada. Busca, categoria e situação filtram apenas a lista. {ambiente?selo+' · Use somente dados fictícios.':'Dados fictícios da sessão.'}</p>
+      <p className="nota">Os totais consideram a competência selecionada. Busca, categoria e situação filtram apenas a lista. {producao?'O registro de pagamentos não movimenta dinheiro.':ambiente?selo+' · Use somente dados fictícios.':'Dados fictícios da sessão.'}</p>
     </>}
       {aberto&&<dialog aria-labelledby="titulo-modal" ref={dialog} onCancel={e=>{if(ocupado)e.preventDefault()}} onClose={()=>{abrir(false);avisar('');if(!selecionado)novo.current?.focus()}}>
         <form onSubmit={enviar}>
@@ -309,7 +311,7 @@ export default function Painel({local,marca,ambiente,acessoUnico}:{local:boolean
             </select></label></div>
             <div className="par"><label>Competência<input type="month" name="competencia" required defaultValue={selecionado?.competencia??(tela==='visao-geral'?competencia:tela==='custos'&&mes?mes:dia.slice(0,7))}/></label>
             <label>Vencimento<input type="date" name="vencimento" defaultValue={selecionado?.vencimento} required/></label></div>
-            <label>Veículo {exigeVeiculo(categoria)?'':'(opcional)'}<input name="veiculo" defaultValue={selecionado?.veiculo} maxLength={40} required={exigeVeiculo(categoria)} placeholder="Referência fictícia do estoque"/></label>
+            <label>Veículo {exigeVeiculo(categoria)?'':'(opcional)'}<input name="veiculo" defaultValue={selecionado?.veiculo} maxLength={40} required={exigeVeiculo(categoria)} placeholder={producao?'Referência no estoque':'Referência fictícia do estoque'}/></label>
           </>}
           {corrige&&<label>Motivo<input name="motivo" required pattern=".*\S.*" maxLength={300} placeholder="Por que você está corrigindo este lançamento?"/></label>}
           {aviso}

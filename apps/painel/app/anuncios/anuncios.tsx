@@ -7,6 +7,7 @@ import {corresponde,resumoOfertas,selecionados} from '../../lib/anuncios-lista';
 import {moeda} from '../../lib/custos';
 import {Conexoes,Editor} from './editor';
 import './anuncios.css';
+import {useProducao} from '../producao';
 
 const avisos:Record<string,string>={
   conta:'Conta salva.',configurar:'Configuração salva.',conexao:'Conexão atualizada.',regenerar:'Modelos atualizados. Revise os textos gerados.',
@@ -137,6 +138,7 @@ function Fila({painel,operar,ocupado,abrir}:PropsAnuncios&{abrir:(id:string)=>vo
 }
 
 export default function Anuncios({pedir,estoque}:{pedir:PedirAnuncios;estoque:PedirMidia}){
+  const producao=useProducao();
   const [painel,guardar]=useState<PainelAnuncios>();
   const [aba,trocar]=useState(0);
   const [id,focar]=useState('');
@@ -154,10 +156,10 @@ export default function Anuncios({pedir,estoque}:{pedir:PedirAnuncios;estoque:Pe
     trava.current=true;aguardar(true);avisar('');falhar('');
     try{
       const p=await pedir(acao,dados);
-      guardar(p);avisar(avisos[acao]??'');return true;
+      guardar(p);avisar(producao&&acao==='salvar'?'Conteúdo salvo na loja.':avisos[acao]??'');return true;
     }catch(e){falhar(e instanceof Error?e.message:'Falha ao acessar o painel.');return false}
     finally{trava.current=false;aguardar(false)}
-  },[pedir]);
+  },[pedir,producao]);
   useEffect(()=>{void operar('listar')},[operar]);
   useEffect(()=>{
     if(!aviso)return;
@@ -172,6 +174,27 @@ export default function Anuncios({pedir,estoque}:{pedir:PedirAnuncios;estoque:Pe
     <p role="status">Carregando anúncios…</p>;
   const props={painel,operar,ocupado};
   const v=painel.veiculos.find(x=>x.id===id);
+  if(producao){
+    const texto=busca.trim().toLowerCase();
+    const lista=painel.veiculos.filter(x=>[x.placa,x.marca,x.modelo,x.versaoModelo].join(' ').toLowerCase().includes(texto));
+    return <div className="an-painel">
+      <div className="an-linha an-pontas"><h1 tabIndex={-1} ref={topo}>Anúncios</h1>
+        <button disabled={ocupado} onClick={()=>operar('listar')}>Atualizar painel</button></div>
+      <p className="an-atencao">Portais e site sem conexão. Salve o conteúdo na loja para revisão. A publicação externa está indisponível.</p>
+      {(erro||aviso)&&<p role={erro?'alert':'status'}>{erro||aviso}</p>}
+      {v?<><button onClick={()=>abrir('')}>Voltar à lista</button>
+        <Editor {...props} veiculo={v} estoque={estoque}/></>:
+        <section className="an-caixa an-pilha" aria-label="Lista de anúncios">
+          <label>Buscar anúncio<input type="search" placeholder="Placa, marca ou modelo" value={busca} onChange={e=>buscar(e.target.value)}/></label>
+          {!lista.length&&<p>{painel.veiculos.length?'Nenhum veículo encontrado.':'Cadastre um veículo no estoque para preparar o primeiro anúncio.'}</p>}
+          {lista.map(x=><article key={x.id} className="an-item an-linha an-pontas">
+            <strong>{x.placa||'Sem placa'} · {x.marca} {x.modelo}</strong>
+            <small>{x.totalFotos} fotos · {moeda(x.venda)} · {x.edicao.revisado?'Revisado':'Rascunho'}</small>
+            <button onClick={()=>abrir(x.id)}>Abrir anúncio {x.placa||x.modelo}</button>
+          </article>)}
+        </section>}
+    </div>;
+  }
   const contas=new Map(painel.contas.map(c=>[c.id,c]));
   const lista=selecionados(painel.veiculos,busca,conta,estado);
   const expiradas=painel.contas.filter(c=>!c.ativa);

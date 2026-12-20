@@ -31,5 +31,6 @@ jobs:
       - run: node scripts/verificar-build.mjs
       - run: npx playwright install chromium
       - run: npx playwright test --config=playwright.online.config.ts
+      - run: npx playwright test --config=playwright.producao.config.ts
       - run: npm run e2e
       - run: npm run e2e:piloto

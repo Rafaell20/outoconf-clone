@@ -26,16 +26,18 @@ test('F6-H05 · só habilita a homologação online na origem HTTPS e no ambient
   for(const campos of invalidas)assert.equal(configuracaoOnline({...ambiente,...campos}),null,Object.keys(campos).join(', '));
 });
 
-function simular(t){
-  const anteriores=new Map([...Object.keys(ambiente),'RP_DEMO','RP_ORIGEM'].map(k=>[k,process.env[k]]));
+function simular(t,restricoes={}){
+  const conta=()=>process.env.RP_AMBIENTE==='producao'?{...painel,producaoRestrita:true,...restricoes}:painel;
+  const anteriores=new Map([...Object.keys(ambiente),'RP_DEMO','RP_ORIGEM','RP_ACESSOS'].map(k=>[k,process.env[k]]));
   t.after(()=>{
     for(const [k,v] of anteriores)if(v===undefined)delete process.env[k];else process.env[k]=v;
   });
   delete process.env.RP_DEMO;
   delete process.env.RP_ORIGEM;
+  delete process.env.RP_ACESSOS;
   Object.assign(process.env,ambiente);
   const jwt=[randomUUID(),randomUUID(),randomUUID()].join('.'),refresh=randomUUID();
-  const auth={user:{email:login.email,email_confirmed_at:'2025-01-02T10:00:00Z'}};
+  const auth={access_token:jwt,user:{email:login.email,email_confirmed_at:'2025-01-02T10:00:00Z'}};
   const chamadas=[];
   t.mock.method(globalThis,'fetch',async(input,init)=>{
     const req=new Request(input,init);
@@ -46,9 +48,9 @@ function simular(t){
       auth:req.headers.get('authorization')});
     switch(rota){
       case '/auth/v1/token?grant_type=password':
-        return Response.json({access_token:jwt,expires_in:3600,refresh_token:refresh,...auth});
+        return Response.json({expires_in:3600,refresh_token:refresh,...auth});
       case '/rest/v1/rpc/rp_entrar_conta':return Response.json('1');
-      case '/rest/v1/rpc/rp_conta':return Response.json(painel);
+      case '/rest/v1/rpc/rp_conta':return Response.json(conta());
       case '/rest/v1/rpc/rp_custos_conta':return Response.json({itens:[],loja:'1'});
       case '/rest/v1/rpc/rp_preparacao':
         return Response.json({code:'PT409',details:'chassi',message:'conteudo interno'},{status:409});
@@ -72,7 +74,7 @@ function simular(t){
     assert.match(r.headers.get('cache-control'),/no-store/);
     const texto=await r.text();
     const resposta=texto+JSON.stringify([...r.headers]);
-    for(const sigilo of [jwt,refresh,login.senha,ambiente.RP_SESSAO_CHAVE,'access_token','refresh_token'])
+    for(const sigilo of [jwt,auth.access_token,refresh,login.senha,ambiente.RP_SESSAO_CHAVE,'access_token','refresh_token'])
       assert.ok(!resposta.includes(sigilo),'A resposta deve preservar as credenciais.');
     const json=JSON.parse(texto);
     if(status>=400){
@@ -82,9 +84,9 @@ function simular(t){
     }
     return {data:json.data,headers:r.headers,problema:status>=400?json:undefined};
   }
-  async function entrar(){
-    const {data,headers}=await enviar('conta',login);
-    assert.deepEqual(data.painel,painel);
+  async function entrar(email=login.email){
+    const {data,headers}=await enviar('conta',{...login,email});
+    assert.deepEqual(data.painel,conta());
     const cookie=headers.get('set-cookie');
     assert.match(cookie,/^__Host-rp_conta=[^;]+;/);
     for(const item of ['Secure','HttpOnly','SameSite=Strict','Path=/'])assert.ok(cookie.split(/;\s*/).includes(item),item);
@@ -196,4 +198,132 @@ test('F6-H05 · versão, loja, origem e validade da sessão protegem os módulos
   t.mock.method(Date,'now',()=>futuro);
   await enviar('custos',null,{cookie:sessao.cookie},401);
   assert.equal(chamadas.length,antes);
+});
+
+const segundo='outra.pessoa@example.invalid',terceiro='terceira.pessoa@example.invalid';
+const producao={RP_AMBIENTE:'producao',RP_ACESSOS:'  '+login.email.toUpperCase()+' , '+segundo+' '};
+
+test('F6-H06 · produção restrita exige dois e-mails individuais distintos após normalização',()=>{
+  assert.equal(configuracaoOnline(ambiente)?.producao,false);
+  const env={...ambiente,...producao};
+  assert.equal(configuracaoOnline(env)?.producao,true);
+  for(const RP_ACESSOS of [undefined,'',login.email,login.email+',',login.email+', '+login.email.toUpperCase(),
+    login.email+','+segundo+','+terceiro,login.email+',sem-endereco',login.email+',*@example.invalid']){
+    assert.equal(configuracaoOnline({...env,RP_ACESSOS}),null);
+  }
+  for(const invalido of [{VERCEL_ENV:'preview'},{VERCEL:'0'},{RP_DEMO:'local'},{RP_SIMULAR_PUSH:'1'}])
+    assert.equal(configuracaoOnline({...env,...invalido}),null);
+});
+
+test('F6-H06 · endereço fora da lista é barrado antes do Auth e divergência de identidade recebe o mesmo 403',async t=>{
+  const {auth,enviar,chamadas}=simular(t);
+  Object.assign(process.env,producao);
+  const recusar=async email=>{
+    const {problema,headers}=await enviar('conta',{...login,email},{},403);
+    assert.equal(headers.get('set-cookie'),null);
+    assert.equal(headers.get('x-conta-versao'),null);
+    assert.ok(!JSON.stringify(problema).includes('@example.invalid'));
+    const {trace_id,...publico}=problema;
+    return publico;
+  };
+  const fora=await recusar(terceiro);
+  assert.equal(chamadas.length,0);
+  for(const email of [segundo,terceiro,undefined]){
+    auth.user.email=email;
+    const antes=chamadas.length;
+    assert.deepEqual(await recusar(login.email),fora);
+    assert.deepEqual(chamadas.slice(antes).map(c=>c.rota),
+      ['/auth/v1/token?grant_type=password','/auth/v1/logout?scope=local']);
+  }
+  auth.user={email:login.email,email_confirmed_at:null};
+  await recusar(login.email);
+  assert.ok(!chamadas.some(c=>c.rota.startsWith('/rest/')));
+});
+
+test('F6-H06 · cada gestor autorizado pode consultar custos e estoque com sua própria sessão',async t=>{
+  const {auth,entrar,enviar,chamadas,jwt}=simular(t);
+  Object.assign(process.env,producao);
+  const sessoes=[];
+  for(const email of [login.email,segundo]){
+    auth.user.email=email;
+    if(email===segundo)auth.access_token=randomUUID();
+    const sessao=await entrar(email);
+    sessoes.push(sessao);
+    const custos=await enviar('custos',null,sessao);
+    assert.deepEqual(custos.data,{loja:'1',itens:[]});
+    assert.equal(chamadas.at(-1).rota,'/rest/v1/rpc/rp_custos_conta');
+    assert.equal(chamadas.at(-1).auth,'Bearer '+auth.access_token);
+    assert.deepEqual(chamadas.at(-1).args,consulta);
+    const estoque=await enviar('estoque',listar,sessao);
+    assert.equal(estoque.data.gestor,true);
+    assert.equal(chamadas.at(-1).rota,'/rest/v1/rpc/rp_estoque');
+    assert.equal(chamadas.at(-1).auth,'Bearer '+auth.access_token);
+    assert.deepEqual(chamadas.at(-1).args,consulta);
+  }
+  assert.notEqual(sessoes[0].cookie,sessoes[1].cookie);
+  assert.notEqual(sessoes[0]['x-conta-versao'],sessoes[1]['x-conta-versao']);
+  await enviar('estoque',listar,sessoes[0]);
+  assert.equal(chamadas.at(-1).auth,'Bearer '+jwt);
+  assert.deepEqual(chamadas.filter(c=>c.rota.startsWith('/auth/v1/token')).map(c=>c.args.email),[login.email,segundo]);
+});
+
+test('F6-H06 · alternar o ambiente ou alterar a lista invalida cookies anteriores',async t=>{
+  const {entrar,enviar,chamadas}=simular(t);
+  const homologacao=await entrar();
+  Object.assign(process.env,producao);
+  const invalidar=async sessao=>{
+    const antes=chamadas.length;
+    await enviar('conta',{acao:'painel'},{cookie:sessao.cookie},401);
+    await enviar('estoque',listar,sessao,401);
+    assert.equal(chamadas.length,antes);
+  };
+  await invalidar(homologacao);
+  const restrita=await entrar();
+  process.env.RP_ACESSOS=login.email+','+terceiro;
+  await invalidar(restrita);
+  process.env.RP_AMBIENTE=ambiente.RP_AMBIENTE;
+  delete process.env.RP_ACESSOS;
+  await invalidar(restrita);
+});
+
+test('F6-H06 · convite, consulta, conciliação e publicação ficam bloqueados antes das mutações',async t=>{
+  const {entrar,enviar,chamadas}=simular(t);
+  Object.assign(process.env,producao);
+  const sessao=await entrar();
+  const antes=chamadas.length;
+  const id=randomUUID();
+  for(const [modulo,corpo] of [
+    ['conta',{acao:'convidar',loja:'1',perfil:'Vendedor',nome:'Contato fictício',email:terceiro}],
+    ['preparacao',{acao:'consultar',dados:{id,versao:1,autorizado:true,ativo:true}}],
+    ['preparacao',{acao:'conciliar',dados:{id,versao:1,protocolo:randomUUID()}}],
+    ['anuncios',{acao:'publicar',dados:{conta:randomUUID(),ciclo:id,versao:1}}]
+  ])await enviar(modulo,corpo,sessao,403);
+  for(const c of chamadas.slice(antes)){
+    assert.equal(c.rota,'/rest/v1/rpc/rp_conta');
+    assert.equal(c.args.p_acao,'painel');
+  }
+  await enviar('conta',{acao:'sair'},sessao);
+  assert.equal(chamadas.at(-1).rota,'/auth/v1/logout?scope=local');
+});
+
+test('F6-H06 · uma conta comum ou loja sem restrição não abre sessão em produção',async t=>{
+  const restricoes={gestor:false};
+  const {enviar,chamadas}=simular(t,restricoes);
+  Object.assign(process.env,producao);
+  for(const dados of [{gestor:false},{gestor:true,producaoRestrita:false},{gestor:true,producaoRestrita:undefined}]){
+    Object.assign(restricoes,dados);
+    const {headers}=await enviar('conta',login,{},403);
+    assert.equal(headers.get('set-cookie'),null);
+    assert.equal(chamadas.at(-1).rota,'/auth/v1/logout?scope=local');
+  }
+});
+
+test('F6-H06 · ao mudar a proteção da loja, a sessão anterior deixa de servir o painel',async t=>{
+  const restricoes={producaoRestrita:true};
+  const {enviar,entrar}=simular(t,restricoes);
+  Object.assign(process.env,producao);
+  const sessao=await entrar();
+  restricoes.producaoRestrita=false;
+  await enviar('conta',{acao:'painel'},sessao,401);
+  await enviar('custos',null,sessao,401);
 });

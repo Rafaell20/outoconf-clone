@@ -25,7 +25,8 @@ async function retratoInicial(db) {
     '20261219143947_ajustes_pessoas.sql','20261219143949_ajustes_estoque.sql',
     '20261219144018_avaliacao.sql','20261219144020_servicos.sql','20261219213107_reteste_preparacao.sql',
     '20261219213903_crm.sql','20261219213905_crm_acoes.sql','20261219213908_crm_agenda.sql','20261219213909_crm_lotes.sql',
-    '20261220143236_crm_previa.sql','20261220144947_anuncios.sql'
+    '20261220143236_crm_previa.sql','20261220144947_anuncios.sql',
+    '20261220185019_producao_restrita.sql'
   ]);
   const lojas = await linhas(`
     select r.id::int as loja, r.ativa, count(v.usuario_id)::int as vinculos,

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import * as XLSX from 'xlsx';
 import {colunas,lerPlanilha,numeros,exemploPessoas} from '../../lib/pessoas-xlsx';
+import {useProducao} from '../producao';
 import { formatarDocumento, formatarTelefone, type PainelPessoas, type PessoaEntrada } from '../../lib/pessoas';
 import { Icone } from '../icones';
 import './pessoas.css';
@@ -192,6 +193,7 @@ function Previa({ lote }: { lote: Lote }) {
 }
 
 export default function Pessoas({ pedir }: { pedir: Pedir }) {
+  const producao=useProducao();
   const [dados, atualizar] = useState<PainelPessoas | null>(null);
   const [aba, selecionar] = useState<Aba>('Clientes');
   const [busca, buscar] = useState('');
@@ -224,7 +226,7 @@ export default function Pessoas({ pedir }: { pedir: Pedir }) {
     selecionar(destino); limpar(); avisar(''); falhar('');
   }
   function mostrar(tela: Janela | null, pessoa = '') {
-    confirmar(false); escolher(pessoa); mudarFonte(''); indicarArquivo(''); definirLote(null); abrir(tela); falhar(''); avisar('');
+    confirmar(false); escolher(pessoa); mudarFonte(producao&&tela==='interesse'?'estoque':''); indicarArquivo(''); definirLote(null); abrir(tela); falhar(''); avisar('');
   }
   async function executar(tarefa: () => Promise<void>) {
     if (trava.current) return;
@@ -474,15 +476,15 @@ export default function Pessoas({ pedir }: { pedir: Pedir }) {
             {origens.map(o => <option key={o}>{o}</option>)}
           </select></label>
           {janela==='interesse'&&<>
-            <label>Fonte do veículo<select required value={fonte} onChange={e=>mudarFonte(e.target.value)}>
+            {producao?<p>Selecione um veículo do estoque da loja.</p>:<label>Fonte do veículo<select required value={fonte} onChange={e=>mudarFonte(e.target.value)}>
               <option value="">Selecione a fonte</option><option value="estoque">Estoque da loja</option>
               <option value="catalogo">Catálogo de modelos</option>
-            </select></label>
+            </select></label>}
             {fonte&&<label>Veículo de interesse<select key={fonte} name="veiculo" required defaultValue="">
               <option value="">Selecione um veículo</option>
               {veiculos?.map(v=><option key={v.id} value={v.id}>{v.nome}</option>)}
             </select></label>}
-            {fonte&&!veiculos?.length&&<p role="status">Nenhum veículo disponível. Escolha outra fonte.</p>}
+            {fonte&&!veiculos?.length&&<p role="status">{producao?'Nenhum veículo disponível no estoque. Para registrar somente o contato, use Novo contato.':'Nenhum veículo disponível. Escolha outra fonte.'}</p>}
           </>}
         </>}
         {janela === 'importacao' && <>
@@ -493,7 +495,7 @@ export default function Pessoas({ pedir }: { pedir: Pedir }) {
           <button type="button" disabled={ocupado} onClick={() => arquivoXlsx.current?.click()}>
             <Icone nome="arquivo" /> Selecionar planilha
           </button>
-          {[false,true].map(oficinas=><button key={String(oficinas)} type="button" disabled={ocupado} onClick={()=>{
+          {!producao&&[false,true].map(oficinas=><button key={String(oficinas)} type="button" disabled={ocupado} onClick={()=>{
             const arquivo=exemploPessoas(oficinas);
             indicarArquivo(arquivo.name);
             void prever(arquivo);

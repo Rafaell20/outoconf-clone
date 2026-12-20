@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function Inicio() {
   const online=configuracaoOnline();
-  if(online&&online.origem==='https://'+(await headers()).get('host'))return <Conta remoto online financeiro/>;
+  if(online&&online.origem==='https://'+(await headers()).get('host'))return <Conta remoto online financeiro producao={online.producao}/>;
   if(configuracaoConta())redirect('/conta');
   const marca = ['public','apps/painel/public'].some(dir=>existsSync(join(process.cwd(),dir,'brand','marca.png')));
   const config = configuracao();

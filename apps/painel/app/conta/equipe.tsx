@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icone } from '../icones';
+import {useProducao} from '../producao';
 import type { Acesso, Membro } from './tipos';
 
 const catalogo = {
@@ -22,7 +23,10 @@ const normalizar = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, 
 type Edicao = { acao: 'convidar' } | { acao: 'permissoes' | 'suspender'; id: string };
 const titulos = { convidar: 'Convidar vendedor', permissoes: 'Permissões individuais', suspender: 'Suspender acesso' };
 
+
+
 export default function Equipe({ painel, executar, ocupado }: Acesso) {
+  const producao=useProducao();
   const [busca, buscar] = useState('');
   const [perfil, filtrarPerfil] = useState('');
   const [status, filtrarStatus] = useState('');
@@ -52,8 +56,9 @@ export default function Equipe({ painel, executar, ocupado }: Acesso) {
           <span>{vagas} de {cota} vagas de vendedor</span>
         </div>
       </div>
-      <button type="button" className="primario" disabled={ocupado || limite}
-        onClick={() => abrir({ acao: 'convidar' })}><Icone nome="mais" /> Convidar vendedor</button>
+      {producao?<small>Convites indisponíveis. O acesso à loja é administrado individualmente.</small>:
+        <button type="button" className="primario" disabled={ocupado || limite}
+          onClick={() => abrir({ acao: 'convidar' })}><Icone nome="mais" /> Convidar vendedor</button>}
     </div>
     {limite && <p className="cl-limite"><Icone nome="alerta" /> Cota de vendedores atingida. Convites pendentes também ocupam uma vaga.</p>}
     <div className="cl-filtros">

@@ -2,6 +2,7 @@
 
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {catalogoFicticio} from '../../lib/catalogo';
+import {useProducao} from '../producao';
 import {categorias, hoje, moeda, type Categoria} from '../../lib/custos';
 import type {PedirFinanceiro, VeiculoEstoque} from '../../lib/estoque';
 import {distribuir, lerValor, resumir, simular, type PainelFinanceiroVeiculo} from '../../lib/financeiro-veiculo';
@@ -112,8 +113,9 @@ function Simulador({veiculo:v,painel,salvar,bloqueado,base}:{
   veiculo:VeiculoEstoque;painel:PainelFinanceiroVeiculo;salvar:Salvar;bloqueado:boolean;base:number;
 }){
   const mes=hoje().slice(0,7);
-  const cotacao=catalogoFicticio.consultar({...v,versao:v.versaoModelo,mes});
-  const referencia=!v.semFipe && cotacao.estado==='disponivel'?valor(cotacao.centavos):'';
+  const producao=useProducao();
+  const cotacao=producao?null:catalogoFicticio.consultar({...v,versao:v.versaoModelo,mes});
+  const referencia=!v.semFipe && cotacao?.estado==='disponivel'?valor(cotacao.centavos):'';
   const [dados,definir]=useState({venda:valor(v.venda),desconto:'',extra:'',impostos:'',comissao:'',referencia});
   const [liquido,selecionar]=useState(false);
   const [motivo,justificar]=useState('');
@@ -143,6 +145,7 @@ function Simulador({veiculo:v,painel,salvar,bloqueado,base}:{
     <div className="fv-simulador">
       <div className="fv-campos">
         <h4>Simulação de venda</h4>
+        {producao&&<small>Informe a referência de mercado manualmente. Não há provedor de cotações conectado.</small>}
         <p className="nota">Use valores em reais. Informe em receita extra apenas o que ainda não consta nas cobranças vinculadas.</p>
         {v.modalidade==='Consignação'&&<p className="nota">A simulação usa o repasse como custo de entrada. A comissão acordada com o proprietário fica na ficha e não é descontada novamente.</p>}
         <div className="fv-grade">
