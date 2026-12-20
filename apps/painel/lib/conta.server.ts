@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {lerJson,problema,protegerOrigem,resposta} from './http.ts';
 
-type Resultado={data?:unknown;status?:number;token?:string|null;campo?:string};
+type Resultado={data?:unknown;status?:number;token?:string|null;campo?:string;emailNaoConfirmado?:boolean};
 export type Contexto={ip?:string;dispositivo?:string;atividade?:boolean;financeiro?:boolean;pessoas?:boolean;estoque?:'anuncios'|'crm'|'patio'|'financeiro'|'preparacao';loja?:string};
 type SessaoOnline={token?:string;cookie:(id:string|null)=>string};
 export type Identidade=((dados:Record<string,unknown>,token?:string,contexto?:Contexto)=>Promise<Resultado>) & {
@@ -83,6 +83,8 @@ export async function atenderConta(req:Request,executar:Identidade,remota=false)
       falha.headers.set('Set-Cookie',cookiePara(null));
       return falha;
     }
+    if(executar.online&&acao==='entrar'&&r.status===403&&r.emailNaoConfirmado)
+      return problema(403,'conta_email_nao_confirmado','Confirme seu e-mail pelo link recebido e tente entrar novamente.');
     if(r.status===422)return problema(422,'validacao','Confira os dados.',[{campo:r.campo??'acao',motivo:'Confira os dados da operação.'}]);
     if(r.status){
       const msg=r.status===401&&publicas.has(acao)?

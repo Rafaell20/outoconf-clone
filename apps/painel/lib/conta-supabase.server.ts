@@ -1,5 +1,5 @@
 import { emailAcesso } from './ambiente-online.server.ts';
-import type { Banco } from './homologacao.server.ts';
+import { EmailNaoConfirmado, type Banco } from './homologacao.server.ts';
 import type { Identidade } from './conta.server.ts';
 
 // Este servidor é iniciado separadamente. Nunca reaproveitar o simulador de custos.
@@ -125,6 +125,8 @@ export function identidadeSupabase(banco:Banco,producao=false):Identidade{
       if(!permitePainel(painel,token))return {status:401};
       return {data:{painel}};
     }catch(e){
+      if(producao&&acao==='entrar'&&e instanceof EmailNaoConfirmado)
+        return {status:403,emailNaoConfirmado:true};
       if(!(e instanceof Response))return {status:503};
       if(e.status===422||e.status===409){
         const p=await e.json().catch(()=>null);

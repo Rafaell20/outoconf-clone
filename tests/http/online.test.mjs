@@ -50,7 +50,7 @@ function simular(t,restricoes={},respostas={}){
     switch(rota){
       case rotaCadastro:return respostas.cadastro?.()??Response.json({id:randomUUID(),email:args.email});
       case '/auth/v1/token?grant_type=password':
-        return Response.json({expires_in:3600,refresh_token:refresh,...auth});
+        return respostas.token?.()??Response.json({expires_in:3600,refresh_token:refresh,...auth});
       case '/rest/v1/rpc/rp_entrar_conta':return respostas.entrada?.()??Response.json('1');
       case '/rest/v1/rpc/rp_conta':return respostas.conta?.(args)??Response.json(conta());
       case '/rest/v1/rpc/rp_custos_conta':return Response.json(args.p_acao==='cadastrar'?
@@ -105,6 +105,43 @@ function simular(t,restricoes={},respostas={}){
   }
   return {chamadas,enviar,entrar,jwt,auth};
 }
+
+async function recusaDoAuth(t,statusAuth,code,status,ambienteLogin=producao){
+  const token=()=>Response.json({code,message:'Email not confirmed',hint:'conteudo interno '+login.email},{status:statusAuth});
+  const {enviar,chamadas}=simular(t,{},{token});
+  Object.assign(process.env,ambienteLogin);
+  const {problema,headers}=await enviar('conta',login,{},status);
+  assert.equal(problema.status,status);
+  assert.equal(problema.type,'about:blank');
+  assert.doesNotMatch(JSON.stringify(problema),/Email not confirmed|conteudo interno|@example\.invalid/i);
+  assert.equal(headers.get('set-cookie'),null);
+  assert.equal(headers.get('x-conta-versao'),null);
+  assert.deepEqual(chamadas.map(c=>c.rota),['/auth/v1/token?grant_type=password']);
+  return problema;
+}
+
+test('F6-H08 · e-mail não confirmado orienta a usar o link sem abrir sessão ou consultar a loja',async t=>{
+  const problema=await recusaDoAuth(t,400,'email_not_confirmed',403);
+  assert.equal(problema.code,'conta_email_nao_confirmado');
+  assert.equal(problema.detail,'Confirme seu e-mail pelo link recebido e tente entrar novamente.');
+});
+
+for(const [cenario,statusAuth,code,ambienteLogin] of [
+  ['credenciais inválidas com mensagem de e-mail não confirmado',400,'invalid_credentials'],
+  ['401 com código de e-mail não confirmado',401,'email_not_confirmed'],
+  ['400 por e-mail não confirmado em homologação',400,'email_not_confirmed',ambiente]
+]){
+  test('F6-H08 · '+cenario+' mantém a recusa genérica',async t=>{
+    const problema=await recusaDoAuth(t,statusAuth,code,401,ambienteLogin);
+    assert.equal(problema.code,'conta_401');
+    assert.equal(problema.detail,'E-mail ou senha incorretos.');
+  });
+}
+
+test('F6-H08 · limite de tentativas mantém o 429 mesmo com mensagem de confirmação',async t=>{
+  const problema=await recusaDoAuth(t,429,'over_request_rate_limit',429);
+  assert.equal(problema.code,'conta_429');
+});
 
 test('F6-H05 · Auth sem confirmação válida de e-mail encerra a sessão antes de abrir a conta',async t=>{
   const {chamadas,enviar,jwt,auth}=simular(t);
