@@ -58,6 +58,9 @@ function simular(t,restricoes={},respostas={}){
       case '/rest/v1/rpc/rp_preparacao':
         return Response.json({code:'PT409',details:'chassi',message:'conteudo interno'},{status:409});
       case '/rest/v1/rpc/rp_pessoas':return Response.json({pessoas:[],contatos:[]});
+      case '/rest/v1/rpc/rp_documentos':
+        if(args.p_acao==='emitir')return Response.json({code:'PT409',details:'versao',message:'conteúdo interno'},{status:409});
+        return Response.json({simulacao:true,modelos:[],documentos:[]});
       case '/rest/v1/rpc/rp_negociacoes':
         if(args.p_acao==='reverter')return Response.json({code:'PT409',details:'titulos',message:'interno'},{status:409});
         if(args.p_acao==='devolver'&&args.p_dados.termo)return Response.json({code:'PT409',details:'dependencias',message:'interno'},{status:409});
@@ -599,4 +602,24 @@ test('F7-H02 · reversão e devolução não ocultam o motivo do bloqueio',async
   const bloqueada=await enviar('negociacoes',{acao:'devolver',dados:{...dev,termo:'DEV-123'}},h,409);
   assert.equal(bloqueada.problema.errors[0].campo,'dependencias');
   assert.match(bloqueada.problema.detail,/negociação.*devolver/i);
+});
+
+for(const real of [true,false])test('F7-H03 · somente o piloto local simula assinaturas, produção '+real,async t=>{
+  const {entrar,enviar,chamadas}=simular(t);
+  if(real)Object.assign(process.env,producao);
+  const h=await entrar();
+  const negociacao=randomUUID(),documento=randomUUID();
+  const req={acao:'listar',dados:{negociacao}};
+  await enviar('documentos',req,{},401);
+  const {data}=await enviar('documentos',req,h);
+  assert.deepEqual(data,{simulacao:false,modelos:[],documentos:[]});
+  assert.equal(chamadas.at(-1).rota,'/rest/v1/rpc/rp_documentos');
+  assert.deepEqual(chamadas.at(-1).args,{...consulta,p_dados:req.dados});
+  const {problema}=await enviar('documentos',{acao:'emitir',dados:{negociacao,modelo:randomUUID(),chave:randomUUID(),versao:2}},h,409);
+  assert.equal(problema.errors[0].campo,'versao');
+  assert.doesNotMatch(problema.detail,/interno/);
+  const antes=chamadas.filter(c=>c.rota.endsWith('rp_documentos')).length;
+  await enviar('documentos',{acao:'evento',dados:{negociacao,documento,resultado:'assinar',indice:0}},h,403);
+  await enviar('documentos',{acao:'enviar',dados:{negociacao,documento,prazo:'2031-01-01',signatarios:[]}},h,403);
+  assert.equal(chamadas.filter(c=>c.rota.endsWith('rp_documentos')).length,antes);
 });

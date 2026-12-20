@@ -99,7 +99,9 @@ export function criarIdentidade(db,agora=Date.now){
     const q=consultar(db,s.claims);
     if(acao!=='painel'||contexto.atividade)await registrar(s.claims,contexto);
     if(contexto.estoque){
-      const sql=contexto.estoque==='negociacoes'
+      const sql=contexto.estoque==='documentos'
+        ? 'select public.rp_documentos($1,$2,$3::jsonb) as dados'
+        : contexto.estoque==='negociacoes'
         ? 'select public.rp_negociacoes($1,$2,$3::jsonb) as dados'
         : contexto.estoque==='anuncios'
         ? 'select public.rp_anuncios($1,$2,$3::jsonb) as dados'

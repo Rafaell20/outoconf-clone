@@ -3,6 +3,7 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import dynamic from 'next/dynamic';
 import type {PedirEstoque,PedirFinanceiro} from '../../lib/estoque';
+import type {PedirDocumentos} from '../../lib/documentos';
 import type {PedirNegociacoes,InicioNegociacao} from '../../lib/negociacoes';
 import type {PedirAnuncios} from '../../lib/anuncios';
 import type {PedirCRM} from '../../lib/crm';
@@ -212,7 +213,7 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
     pedidos.current=controle;
     return ()=>controle.abort();
   },[lojaAtiva,contextoAtual,permissoesAtuais,painel?.gestor,tela,revisaoPatio]);
-  const pedirModulo=useCallback(async(modulo:'negociacoes'|'anuncios'|'crm'|'estoque'|'pessoas'|'preparacao',acao:string,dados:Record<string,unknown>={})=>{
+  const pedirModulo=useCallback(async(modulo:'documentos'|'negociacoes'|'anuncios'|'crm'|'estoque'|'pessoas'|'preparacao',acao:string,dados:Record<string,unknown>={})=>{
     if(!lojaAtiva||!contextoAtual)throw new Error('Entre novamente.');
     const controle=pedidos.current;
     if(!controle||controle.signal.aborted)throw new Error('Atualize o painel.');
@@ -231,6 +232,7 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
   const pedirPessoas=useCallback((acao:string,dados?:Record<string,unknown>):Promise<PainelPessoas>=>
     pedirModulo('pessoas',acao,dados),[pedirModulo]);
   const pedirEstoque=useCallback<PedirEstoque>((acao,dados)=>pedirModulo('estoque',acao,dados),[pedirModulo]);
+  const pedirDocumentos=useCallback<PedirDocumentos>((acao,dados)=>pedirModulo('documentos',acao,dados),[pedirModulo]);
   const pedirNegociacoes=useCallback<PedirNegociacoes>((acao,dados)=>pedirModulo('negociacoes',acao,dados),[pedirModulo]);
   const pedirAnuncios=useCallback<PedirAnuncios>((acao,dados)=>pedirModulo('anuncios',acao,dados),[pedirModulo]);
   const pedirCRM=useCallback<PedirCRM>((acao,dados)=>pedirModulo('crm',acao,dados),[pedirModulo]);
@@ -281,7 +283,7 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
       atualizar={()=>{if(tela==='negociacoes'||tela==='anuncios'||tela==='crm'||tela==='estoque'||tela==='preparacao')recarregarPatio(r=>r+1);void executar(tela==='sessoes'?'sessoes':'painel')}}>
       {feedback}
       {tela==='sessoes'?acessos??(!erro&&<p role="status">Consultando sessões…</p>):
-        tela==='negociacoes'?<Negociacoes pedir={pedirNegociacoes} inicio={inicioNegociacao} revisao={revisaoPatio}/>:
+        tela==='negociacoes'?<Negociacoes documentos={pedirDocumentos} pedir={pedirNegociacoes} inicio={inicioNegociacao} revisao={revisaoPatio}/>:
         tela==='anuncios'?<Anuncios key={lojaAtiva+'-'+revisaoPatio} pedir={pedirAnuncios} estoque={pedirEstoque}/>:
         tela==='crm'?<CRM key={lojaAtiva+'-'+revisaoPatio} pedir={pedirCRM}/>:
         tela==='preparacao'?<Preparacao key={revisaoPatio} pedir={pedirPreparacao} anuncios={pedirAnuncios}/>:

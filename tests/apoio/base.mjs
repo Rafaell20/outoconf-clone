@@ -6,6 +6,8 @@ export const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 
 export async function preparar(diretorio) {
   const db = new PGlite(diretorio);
+  // Só o banco em memória dos testes habilita o serviço fictício de assinaturas.
+  await db.exec("set rp.piloto_documentos = 'ativo'");
   await db.exec(`
     create table if not exists versoes_teste (arquivo text primary key);
   `);

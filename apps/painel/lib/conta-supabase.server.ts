@@ -22,6 +22,7 @@ const campos=new Map<string,string[]>([
 function simulacao(fn:string,acao:string,campos:unknown){
   const d=(campos??{}) as Record<string,unknown>;
   switch(fn){
+    case 'rp_documentos': return acao==='evento'||acao==='enviar';
     case 'rp_anuncios': return !['listar','salvar'].includes(acao);
     case 'rp_preparacao': return ['consultar','conciliar'].includes(acao);
     case 'rp_pessoas': return acao==='contato'&&Object.hasOwn(d,'catalogo');
@@ -53,15 +54,16 @@ export function identidadeSupabase(banco:Banco,producao=false):Identidade{
       // O contexto é produzido pelo handler após a validação. Uma entrada de
       // veículo, por exemplo, também usa a ação "entrar".
       const fn=contexto?.estoque?({
-        negociacoes:'rp_negociacoes',anuncios:'rp_anuncios',crm:'rp_crm',preparacao:'rp_preparacao',
+        documentos:'rp_documentos',negociacoes:'rp_negociacoes',anuncios:'rp_anuncios',crm:'rp_crm',preparacao:'rp_preparacao',
         patio:'rp_estoque',financeiro:'rp_financeiro_veiculo'
       } as const)[contexto.estoque]:contexto?.pessoas?'rp_pessoas':contexto?.financeiro?'rp_custos_conta':null;
       if(fn){
         if(!token)return {status:401};
         if(!contexto?.loja)return {status:404};
         banco.validarSessao(token);
-        if(producao&&simulacao(fn,acao,d.campos))return {status:403};
+        if((producao||fn==='rp_documentos')&&simulacao(fn,acao,d.campos))return {status:403};
         const data=await banco.rpc(token,fn,{p_loja:contexto.loja,p_acao:acao,p_dados:d.campos});
+        if(fn==='rp_documentos'&&data&&typeof data==='object')return {data:{...data,simulacao:false}};
         if(producao&&fn==='rp_pessoas'&&acao==='opcoes'&&data&&typeof data==='object')
           return {data:{...data,catalogo:[]}};
         return {data};

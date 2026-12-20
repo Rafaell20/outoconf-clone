@@ -4,6 +4,8 @@ import {useEffect,useRef,useState} from 'react';
 import {moeda} from '../../lib/custos';
 import type {CriarNegociacao,PedirNegociacoes} from '../../lib/negociacoes';
 import {Icone} from '../icones';
+import type {PedirDocumentos} from '../../lib/documentos';
+import Documentos from './documentos';
 import Assistente from './assistente';
 import {Confirmar,Resumo,Totais} from './resumo';
 import Consignacoes,{incluir,PeriodoHistorico,periodoInicial} from './consignacoes';
@@ -148,7 +150,8 @@ function Movimentos({n}:{n:Negociacao}){
   </div>;
 }
 
-function Detalhe({n,ocupado,erro,voltar,agir,limparErro}:{
+function Detalhe({n,ocupado,erro,voltar,agir,limparErro,documentos}:{
+  documentos:PedirDocumentos;
   n:Negociacao;ocupado:boolean;erro:string;voltar:()=>void;agir:(acao:Acao,dados:Record<string,unknown>)=>Promise<boolean>;limparErro:()=>void;
 }){
   const [acao,abrir]=useState<Acao>();
@@ -181,6 +184,7 @@ function Detalhe({n,ocupado,erro,voltar,agir,limparErro}:{
         <Movimentos n={n}/>
       </div>
     </div>
+    <Documentos n={n} pedir={documentos}/>
     {acao&&permitido.includes(acao)&&<Confirmar titulo={acoes[acao].titulo+' '+numero(n.numero)+'?'} voltar={cancelar} ocupado={ocupado}>
       <form onSubmit={async e=>{
         e.preventDefault();
@@ -218,8 +222,8 @@ function Detalhe({n,ocupado,erro,voltar,agir,limparErro}:{
   </>;
 }
 
-type Props={pedir:PedirNegociacoes;inicio?:Inicio;revisao?:number};
-export default function Negociacoes({pedir,inicio,revisao=0}:Props){
+type Props={pedir:PedirNegociacoes;documentos:PedirDocumentos;inicio?:Inicio;revisao?:number};
+export default function Negociacoes({pedir,documentos,inicio,revisao=0}:Props){
   const [painel,definir]=useState<Painel>();
   const [edicao,editar]=useState<{inicio?:Inicio}|null>(inicio?{inicio}:null);
   const [consignados,mostrarConsignados]=useState(false);
@@ -269,7 +273,7 @@ export default function Negociacoes({pedir,inicio,revisao=0}:Props){
     {mensagem&&<p className="ng-aviso" role="status"><Icone nome="pago"/> {mensagem}</p>}
     {!painel?(!erro&&<p role="status">Carregando negociações…</p>):edicao?
       <Assistente p={painel} inicio={edicao.inicio} ocupado={ocupado} voltar={()=>abrir()} atualizar={()=>void executar('listar')} enviar={enviar}/>:
-      item?<Detalhe key={item.id+'-'+item.versao} n={item} ocupado={ocupado} voltar={()=>abrir()} agir={agir} erro={erro} limparErro={()=>falhar('')}/>:
+      item?<Detalhe documentos={documentos} key={item.id+'-'+item.versao} n={item} ocupado={ocupado} voltar={()=>abrir()} agir={agir} erro={erro} limparErro={()=>falhar('')}/>:
       consignados?<Consignacoes p={painel} ocupado={ocupado} erro={erro} limparErro={()=>falhar('')} voltar={()=>abrir()}
         vender={ciclo=>{abrir();editar({inicio:{ciclo}})}}
         devolver={async dados=>{
