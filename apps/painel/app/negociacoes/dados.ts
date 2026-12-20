@@ -10,7 +10,10 @@ export type Inicio=InicioNegociacao;
 export const tipos=['Venda','Troca','Compra'] as const;
 export type Tipo=typeof tipos[number];
 export const formas:readonly string[]=formasPagamento;
-export const estados=['Em aprovação','Aprovada','Finalizada','Cancelada'] as const;
+export const estados=['Em aprovação','Aprovada','Finalizada','Cancelada','Revertida'] as const;
+export const dataHora=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
+const dataLocal=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'});
+export const diaLocal=(quando:string)=>dataLocal.format(new Date(quando));
 export const normalizar=(s:string)=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
 export const dia=(d:string)=>d.slice(0,10).split('-').reverse().join('/');
 export const numero=(n:number)=>'#'+String(n).padStart(4,'0');
@@ -55,7 +58,7 @@ export function veiculoEntrada(d:Rascunho):EntradaVeiculo|undefined{
 export function calcular(d:Rascunho,p:Painel){
   const compra=d.tipo==='Compra';
   const entrada=veiculoEntrada(d);
-  const saida=compra?undefined:p.veiculos.find(v=>v.id===d.ciclo);
+  const saida=compra?undefined:p.veiculos.find(v=>v.id===d.ciclo&&(!v.consignado||d.tipo==='Venda'));
   const cliente=p.clientes.find(c=>c.id===d.cliente);
   const lead=compra?undefined:p.leads.find(l=>l.id===d.lead);
   const preco=compra?(entrada?.compra||0):saida?.venda??0;
@@ -81,6 +84,10 @@ export function erroEtapa(etapa:Etapa,d:Rascunho,c:Calculo){
         if(!c.saida)return 'Escolha um veículo disponível para saída.';
         if(c.lead?.ciclo&&d.ciclo!==c.lead.ciclo)return 'Use o veículo do atendimento ou remova o vínculo na etapa Cliente.';
         if(c.saida.versao!==d.versaoEstoque)return 'O estoque mudou. Confira o veículo e confirme os dados atuais.';
+        if(c.saida.consignado){
+          if(c.saida.proprietarioId===d.cliente)return 'O comprador deve ser diferente do proprietário do consignado. Volte e selecione outro cliente.';
+          if(!c.saida.repasse||c.preco<c.saida.repasse)return 'Confira o repasse e o preço de venda no estoque antes de continuar.';
+        }
       }
       if(c.entrada){
         const erro=erroEntrada(c.entrada,'entrar');
@@ -93,6 +100,7 @@ export function erroEtapa(etapa:Etapa,d:Rascunho,c:Calculo){
     case 'Valores':
       if(d.desconto&&lerValor(d.desconto)===null)return 'Revise o valor do desconto.';
       if(c.desconto>c.preco)return 'O desconto não pode superar o preço de venda.';
+      if(c.saida?.consignado&&c.preco-c.desconto<(c.saida.repasse??0))return 'O preço após o desconto precisa cobrir o repasse ao proprietário.';
       if(d.servicos&&lerValor(d.servicos)===null)return 'Revise o valor dos serviços.';
       if(c.servicos&&!d.descricaoServicos.trim())return 'Descreva os serviços adicionais.';
       if(c.total<0)return 'A avaliação da troca supera o valor a receber. Revise os valores.';

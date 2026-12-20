@@ -1,3 +1,4 @@
+import {campoDaRpc} from './campos-rpc.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { centavos, dataValida, validar } from './custos.ts';
 import { lerJson, problema, protegerOrigem, resposta } from './http.ts';
@@ -47,16 +48,6 @@ function falha(status:number) {
 export type Credencial={jwt:string;expira:number;destino:string;gestorAutorizado?:boolean};
 const locais = new Map<string,Credencial>();
 // Os detalhes do PostgREST podem conter valores. Aceitar apenas nomes conhecidos.
-const camposValidos=new Set(['pagamentos','desconto','servicos','descricaoServicos','entrega','lead',
-  'edicao','versaoEstoque','conta','portal','preco','semContato','revisado','regra','intervalo','evento','quadro',
-  'resultado','ciclo','acessorios','pausa','vendedorAgenda','observacaoFinal','quitacao','tipoNegociacao','lote','destino','automacao','motivos','dias','meses','aceite','telefone','veiculo','configurar','acesso',
-  'agenda','quando','vendedor','proposta','financiamento','negociacao','status','nota','outro','documento','nascimento','cpf',
-  'ordem','responsavel','recebimento','despachante','observacao','itens',
-  'fornecedor','aprovada','fechar','laudo','pericia','estado','documentacao','previsoes','protocolo','consulta',
-  'cliente','repasse','comissao','prazo','contrato','anterior','acao','ids','dados','nome','email','perfil','permissoes','horarios','anoFabricacao','anoModelo',
-  'bloqueado','canal','chassi','chave','detalhes','entrada','filtros','fotos','linhas','modalidade','motivo',
-  'opcionais','parcelas','placa','serie','tags','tipo','total','venda','versao','km','compra','cor','modelo',
-  'marca','versaoModelo','motor','descricao','valor','categoria','vencimento','competencia']);
 function credencial(sessoes:Map<string,Credencial>,id:string,destino:string) {
   const sessao=sessoes.get(id);
   if (!sessao || sessao.destino!==destino || sessao.expira<=Date.now()) {
@@ -94,7 +85,7 @@ export function supabase({url,chave,producao,acessos,origem}:Config,porRequisica
         throw problema(422,'validacao','Confira os dados.',[{campo,motivo:'Campo inválido.'}]);
       }
       if(porRequisicao&&[409,422].includes(r.status)&&body?.code==='PT'+r.status){
-        const campo=camposValidos.has(body.details)?body.details:'dados';
+        const campo=campoDaRpc(body.details)??'dados';
         throw problema(r.status,r.status===409?'conflito':'validacao','Confira os dados.',[{campo,motivo:'Confira os dados.'}]);
       }
       if ([404,409,422].includes(r.status) && body?.code==='PT'+r.status) throw falha(r.status);

@@ -1,18 +1,10 @@
 // Provedor fictício do piloto de conta. Sem conexão externa, envio de e-mail ou senhas reais.
 import {randomInt,randomUUID,scryptSync,timingSafeEqual} from 'node:crypto';
+import {campoDaRpc} from '../../apps/painel/lib/campos-rpc.ts';
 import {autenticar,consultar,id} from './base.mjs';
 
 const minuto=60000;
 const invalido={status:401};
-const camposValidos=new Set(['edicao','versaoEstoque','conta','portal','preco','semContato','revisado','regra','intervalo','evento','quadro',
-  'resultado','ciclo','acessorios','pausa','vendedorAgenda','observacaoFinal','quitacao','tipoNegociacao','lote','destino','automacao','motivos','dias','meses','aceite','telefone','veiculo','configurar','acesso',
-  'agenda','quando','vendedor','proposta','financiamento','negociacao','status','nota','outro','documento','nascimento','cpf',
-  'ordem','responsavel','recebimento','despachante','observacao','itens',
-  'fornecedor','aprovada','fechar','laudo','pericia','estado','documentacao','previsoes','protocolo','consulta',
-  'cliente','repasse','comissao','prazo','contrato','anterior','acao','ids','dados','nome','email','perfil','permissoes','horarios','anoFabricacao','anoModelo',
-  'bloqueado','canal','chassi','chave','detalhes','entrada','filtros','fotos','linhas','modalidade','motivo',
-  'opcionais','parcelas','placa','serie','tags','tipo','total','venda','versao','km','compra','cor','modelo',
-  'marca','versaoModelo','motor','descricao','valor','categoria','vencimento','competencia']);
 const acoes=new Set(['painel','trocar','convidar','suspender','reativar','permissoes','salvar','ler','exportar']);
 const identificador=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 function senhaValida(conta,senha){
@@ -162,7 +154,7 @@ export function criarIdentidade(db,agora=Date.now){
   return (dados,token,contexto)=>{
     const r=anterior.then(()=>executar(dados,token,contexto)).catch(e=>({
       status:/^PT4\d\d$/.test(e.code)?Number(e.code.slice(2)):503,
-      campo:camposValidos.has(e.detail)?e.detail:undefined
+      campo:campoDaRpc(e.detail)
     }));
     anterior=r;
     return r;

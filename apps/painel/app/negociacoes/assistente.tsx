@@ -189,7 +189,8 @@ export default function Assistente({p,inicio,ocupado,voltar,atualizar,enviar}:Pr
           </button>
         </div>}
       </form>
-      {resumo&&<Totais dados={{...c,tipo:d.tipo}}>
+      {resumo&&<Totais dados={{...c,tipo:d.tipo,consignado:c.saida?.consignado,proprietario:c.saida?.proprietario,
+        repasse:c.saida?.repasse,contrato:c.saida?.contrato}}>
         <small>{d.tipo==='Troca'?'O veículo recebido abate a diferença. Só o saldo gera títulos.':'Os títulos ficam pendentes até a baixa financeira.'}</small>
         {c.cliente&&<div className="ng-pessoa"><Icone nome="equipe"/> {c.cliente.nome}</div>}
       </Totais>}

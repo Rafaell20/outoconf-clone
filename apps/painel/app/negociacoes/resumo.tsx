@@ -2,11 +2,13 @@ import {useEffect,useRef,type ReactNode} from 'react';
 import {moeda} from '../../lib/custos';
 import type {EntradaVeiculo} from '../../lib/estoque';
 import {Icone} from '../icones';
-import {dia,parcelas,type Tipo} from './dados';
+import {dia,parcelas,type Tipo,type Negociacao} from './dados';
 
-type Valores={tipo:Tipo;preco:number;total:number;servicos:number;desconto:number;entrada?:EntradaVeiculo|null};
+type Valores=Pick<Negociacao,'tipo'|'preco'|'total'|'servicos'|'desconto'|'entrada'|'consignado'|'margem'|'repasse'|'proprietario'|'contrato'>&{estado?:Negociacao['estado']};
 export function Totais({dados:d,children}:{dados:Valores;children?:ReactNode}){
   const compra=d.tipo==='Compra';
+  const margem=d.repasse!=null?d.margem??d.preco-d.desconto-d.repasse:null;
+  const encerrada=d.estado==='Revertida'||d.estado==='Cancelada';
   return <aside className="ng-cartao ng-conta" aria-label="Composição do valor">
     <div className="ng-par"><h3>Resumo financeiro</h3><Icone nome="carteira"/></div>
     <dl>
@@ -18,9 +20,19 @@ export function Totais({dados:d,children}:{dados:Valores;children?:ReactNode}){
       </>}
     </dl>
     <div className="ng-valor">
-      <span>{compra?'A pagar':d.total===0?'Saldo':'A receber'}</span>
+      <span>{encerrada?'Valor original':compra?'A pagar':d.total===0?'Saldo':'A receber'}</span>
       <strong className={d.total<0?'ng-negativo':''}>{moeda(d.total)}</strong>
     </div>
+    {d.consignado&&<div className="ng-repasse">
+      <h3>Consignação</h3>
+      <dl>
+        <div><dt>Proprietário</dt><dd>{d.proprietario}</dd></div>
+        {d.contrato&&<div><dt>Contrato</dt><dd>{d.contrato}</dd></div>}
+        <div><dt>Repasse</dt><dd>{d.repasse==null?'Indisponível':moeda(d.repasse)}</dd></div>
+        {margem!==null&&<div><dt>Margem antes de despesas</dt><dd className={margem<0?'ng-negativo':'ng-ok'}>{moeda(margem)}</dd></div>}
+      </dl>
+      <small>A margem desconta o repasse do preço de venda após o desconto. Serviços ficam fora do cálculo.</small>
+    </div>}
     {children}
   </aside>;
 }

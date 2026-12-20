@@ -6,37 +6,43 @@ import type {CriarNegociacao,PedirNegociacoes} from '../../lib/negociacoes';
 import {Icone} from '../icones';
 import Assistente from './assistente';
 import {Confirmar,Resumo,Totais} from './resumo';
-import {estados,normalizar,numero,parcelas,tipos,type Inicio,type Negociacao,type Painel} from './dados';
+import Consignacoes,{incluir,PeriodoHistorico,periodoInicial} from './consignacoes';
+import {dataHora,estados,normalizar,numero,parcelas,tipos,type Inicio,type Negociacao,type Painel} from './dados';
 import './negociacoes.css';
 
-const dataHora=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
-const simbolos={'Em aprovação':'aberto',Aprovada:'pago',Finalizada:'pago',Cancelada:'fechar'} as const;
-const cores={'Em aprovação':'aguardando',Aprovada:'aprovada',Finalizada:'finalizada',Cancelada:'cancelada'} as const;
+const simbolos={'Em aprovação':'aberto',Aprovada:'pago',Finalizada:'pago',Cancelada:'fechar',Revertida:'atualizar'} as const;
+const cores={'Em aprovação':'aguardando',Aprovada:'aprovada',Finalizada:'finalizada',Cancelada:'cancelada',Revertida:'revertida'} as const;
 const acoes={
   aprovar:{titulo:'Aprovar',confirmar:'Confirmar aprovação',retorno:'Negociação aprovada. A finalização requer uma nova confirmação.'},
   cancelar:{titulo:'Cancelar negociação',confirmar:'Confirmar cancelamento',retorno:'Negociação cancelada.'},
   finalizar:{titulo:'Finalizar negociação',confirmar:'Confirmar finalização',retorno:'Negociação finalizada. Confira os movimentos e o histórico.'},
+  reverter:{titulo:'Reverter negociação',confirmar:'Confirmar reversão',retorno:'Negociação revertida. Confira as alterações no histórico.'},
 };
 type Acao=keyof typeof acoes;
-const acoesDe=(n:Negociacao):Acao[]=>n.estado==='Em aprovação'?['cancelar','aprovar']:n.estado==='Aprovada'?['cancelar','finalizar']:[];
+const acoesDe=(n:Negociacao):Acao[]=>n.estado==='Em aprovação'?['cancelar','aprovar']:n.estado==='Aprovada'?['cancelar','finalizar']:n.estado==='Finalizada'?['reverter']:[];
+const exigeMotivo=(a:Acao)=>a==='cancelar'||a==='reverter';
 const veiculo=(n:Negociacao)=>[n.placa||n.modelo,n.entrada?.placa||n.entrada?.modelo].filter(Boolean).join(' / ');
-const semFiltros={busca:'',tipo:'',estado:''};
+const semFiltros={busca:'',tipo:'',estado:'',periodo:periodoInicial};
 
 function Estado({estado}:{estado:Negociacao['estado']}){
   return <span className={'ng-estado ng-'+cores[estado]}><Icone nome={simbolos[estado]}/> {estado}</span>;
 }
-function Lista({itens,abrir,novo,bloqueio,filtros,filtrar}:{
+function Lista({itens,abrir,novo,bloqueio,filtros,filtrar,consignacoes}:{
   itens:Negociacao[];abrir:(x:string)=>void;novo:()=>void;bloqueio:boolean;
+  consignacoes:()=>void;
   filtros:typeof semFiltros;filtrar:(f:typeof semFiltros)=>void;
 }){
   const {tipo,estado,busca}=filtros;
   const consulta=normalizar(busca);
-  const linhas=itens.filter(n=>(!tipo||n.tipo===tipo)&&(!estado||n.estado===estado)&&
+  const linhas=itens.filter(n=>(!tipo||n.tipo===tipo)&&(!estado||n.estado===estado)&&incluir(filtros.periodo,n.historico[0])&&
     normalizar([n.numero,numero(n.numero),n.clienteNome,n.modelo,n.placa,n.entrada?.placa,n.entrada?.modelo].join(' ')).includes(consulta));
   return <>
     <div className="ng-par">
       <div><div className="rotulo">Comercial</div><h1>Negociações</h1></div>
-      <button type="button" className="primario" disabled={bloqueio} onClick={novo}><Icone nome="mais"/> Nova negociação</button>
+      <div className="ng-linha">
+        <button type="button" disabled={bloqueio} onClick={consignacoes}><Icone nome="estoque"/> Consignações</button>
+        <button type="button" className="primario" disabled={bloqueio} onClick={novo}><Icone nome="mais"/> Nova negociação</button>
+      </div>
     </div>
     <div className="ng-indicadores" role="group" aria-label="Filtrar por situação">
       {estados.map(s=>{
@@ -61,6 +67,7 @@ function Lista({itens,abrir,novo,bloqueio,filtros,filtrar}:{
           {estados.map(s=><option key={s}>{s}</option>)}
         </select>
       </div>
+      <PeriodoHistorico f={filtros.periodo} eventos={itens.map(n=>n.historico[0])} mudar={periodo=>filtrar({...filtros,periodo})}/>
       {linhas.length>0?<>
         <div className="ng-linha-lista ng-cabeca" aria-hidden="true">
           <span>Negociação</span><span>Cliente e veículo</span><span>Situação</span><span>Valor</span>
@@ -70,10 +77,10 @@ function Lista({itens,abrir,novo,bloqueio,filtros,filtrar}:{
             const inicio=n.historico[0];
             return <li key={n.id}>
               <button type="button" className="ng-linha-lista" aria-label={'Abrir negociação '+n.numero} aria-describedby={'ng-linha-'+n.id} onClick={()=>abrir(n.id)}>
-                <span><b>{numero(n.numero)} · {n.tipo}</b><small>{inicio&&dataHora.format(new Date(inicio.quando))}</small></span>
+                <span><b>{numero(n.numero)} · {n.tipo}</b><small>{inicio&&dataHora.format(new Date(inicio.quando))}</small><small>{inicio?.autor}</small></span>
                 <span id={'ng-linha-'+n.id}><b>{n.clienteNome}</b><small>{veiculo(n)}</small></span>
                 <Estado estado={n.estado}/>
-                <span className="ng-preco"><b>{moeda(n.total)}</b><small>{n.tipo==='Compra'?'Compra':n.tipo==='Troca'?'Diferença':'Venda'}</small></span>
+                <span className="ng-preco"><b>{moeda(n.total)}</b><small>{n.consignado?'Consignado':n.tipo==='Compra'?'Compra':n.tipo==='Troca'?'Diferença':'Venda'}</small></span>
                 <Icone nome="depois"/>
               </button>
             </li>;
@@ -94,10 +101,17 @@ function Movimentos({n}:{n:Negociacao}){
     <div>
       <h3>Movimentos</h3>
       {n.estado==='Cancelada'?<p>Cancelada antes da finalização. O estoque e o financeiro foram preservados.</p>:
+        n.estado==='Revertida'?<ul className="ng-efeitos">
+          {n.ciclo&&<li><Icone nome="atualizar"/> Saída revertida sem republicar anúncios · {n.placa||n.modelo}</li>}
+          {n.cicloEntrada&&<li><Icone nome="estoque"/> Entrada revertida · {n.entrada?.placa||n.entrada?.modelo}</li>}
+          <li><Icone nome="carteira"/> {n.total?'Títulos pendentes cancelados. Estornos preservados.':'Sem títulos financeiros'}</li>
+          {n.lead&&<li><Icone nome="pessoas"/> Atendimento restaurado no CRM</li>}
+        </ul>:
         n.estado!=='Finalizada'?<p>O estoque e os títulos só mudam após a finalização.</p>:<ul className="ng-efeitos">
           {n.ciclo&&<li><Icone nome="sair"/> Saída · {n.placa||n.modelo}</li>}
           {n.cicloEntrada&&<li><Icone nome="estoque"/> Entrada · {n.entrada?.placa||n.entrada?.modelo}</li>}
           <li><Icone nome="carteira"/> {n.total?parcelas(n.pagamentos.length)+(n.tipo==='Compra'?' a pagar':' a receber'):'Sem títulos financeiros'}</li>
+          {n.consignado&&n.repasse!=null&&<li><Icone nome="carteira"/> Repasse registrado · {moeda(n.repasse)} para {n.proprietario}</li>}
           {n.lead&&<li><Icone nome="pago"/> Atendimento concluído no CRM</li>}
         </ul>}
     </div>
@@ -119,7 +133,8 @@ function Detalhe({n,ocupado,erro,voltar,agir,limparErro}:{
   const [acao,abrir]=useState<Acao>();
   const [motivo,digitar]=useState('');
   const [aviso,avisar]=useState('');
-  function cancelar(){abrir(undefined);avisar('');digitar('');limparErro()}
+  const [conferido,conferir]=useState(false);
+  function cancelar(){abrir(undefined);avisar('');digitar('');conferir(false);limparErro()}
   const permitido=acoesDe(n);
   return <>
     <div className="ng-par">
@@ -131,7 +146,7 @@ function Detalhe({n,ocupado,erro,voltar,agir,limparErro}:{
     <div className="ng-par ng-acoes">
       <Estado estado={n.estado}/>
       <div className="ng-linha">
-        {permitido.map(a=><button key={a} type="button" disabled={ocupado} className={a==='cancelar'?'ng-negativo':'primario'}
+        {permitido.map(a=><button key={a} type="button" disabled={ocupado} className={exigeMotivo(a)?'ng-negativo':'primario'}
           onClick={()=>{limparErro();abrir(a)}}>{acoes[a].titulo}</button>)}
       </div>
     </div>
@@ -147,22 +162,32 @@ function Detalhe({n,ocupado,erro,voltar,agir,limparErro}:{
         e.preventDefault();
         if(ocupado)return;
         if(acao==='cancelar'&&!motivo.trim()){avisar('Informe por que a negociação será cancelada.');return}
-        if(await agir(acao,{id:n.id,versao:n.versao,...(acao==='cancelar'?{motivo:motivo.trim()}:{})}))cancelar();
+        if(acao==='reverter'&&(!motivo.trim()||!conferido))return;
+        if(await agir(acao,{id:n.id,versao:n.versao,...(exigeMotivo(acao)?{motivo:motivo.trim()}:{})}))cancelar();
       }}>
         <strong>{n.clienteNome} · {moeda(n.total)}</strong>
-        {acao==='cancelar'?<>
+        {acao==='reverter'?<>
+          <p>A reversão cancela os títulos pendentes e preserva os estornos. Títulos liquidados sem estorno ou movimentos posteriores no estoque ou no CRM podem impedir a operação.</p>
+          {n.ciclo&&<p>O veículo vendido volta ao estoque sem republicar os anúncios.</p>}
+          {n.cicloEntrada&&<p>O veículo recebido sai do estoque. Confira custos, preparação e vendas posteriores.</p>}
+          {n.lead&&<p>O atendimento vinculado volta ao estado anterior à venda.</p>}
+          <p>Confira as transferências e os documentos com as partes. Pagamentos e documentos externos precisam ser regularizados separadamente.</p>
+          <label>Motivo da reversão<textarea required rows={3} value={motivo} maxLength={240} onChange={e=>digitar(e.target.value)}/></label>
+          <label className="ng-opcao"><input type="checkbox" required checked={conferido} onChange={e=>conferir(e.target.checked)}/>Conferi os estornos, documentos, transferências e demais vínculos desta negociação.</label>
+        </>:acao==='cancelar'?<>
           <p>O cancelamento será registrado no histórico. A negociação não poderá ser finalizada.</p>
           <label>Motivo do cancelamento<textarea value={motivo} maxLength={240} rows={3} onChange={e=>{digitar(e.target.value);avisar('')}}/></label>
         </>:acao==='aprovar'?<p>Confirme os valores e os vencimentos acordados. A aprovação libera a etapa de finalização.</p>:<>
           <p>{n.tipo==='Troca'?'O veículo vendido sairá do estoque e o veículo recebido entrará na loja.':n.tipo==='Venda'?'O veículo vendido sairá do estoque.':'O veículo adquirido entrará no estoque.'}</p>
           <p>{n.total?'Os títulos serão registrados como pendentes, sem movimentar o caixa.':'A troca será registrada sem movimentar o caixa e sem gerar títulos.'}</p>
+          {n.consignado&&n.repasse!=null&&<p>O repasse de {moeda(n.repasse)} para {n.proprietario} gera um título a pagar com vencimento no dia do fechamento.</p>}
           {n.lead&&<p>O atendimento vinculado será concluído no CRM.</p>}
-          <strong>Esta ação é definitiva.</strong>
+          <strong>Confira os dados antes de finalizar.</strong>
         </>}
         {(aviso||erro)&&<p className="ng-erro" role="alert">{aviso||erro}</p>}
         <div className="ng-par">
           <button type="button" disabled={ocupado} onClick={cancelar}>Voltar</button>
-          <button className={acao==='cancelar'?'ng-negativo':'primario'} disabled={ocupado}>{ocupado?'Aguarde…':acoes[acao].confirmar}</button>
+          <button className={exigeMotivo(acao)?'ng-negativo':'primario'} disabled={ocupado||(acao==='reverter'&&(!motivo.trim()||!conferido))}>{ocupado?'Aguarde…':acoes[acao].confirmar}</button>
         </div>
       </form>
     </Confirmar>}
@@ -173,6 +198,7 @@ type Props={pedir:PedirNegociacoes;inicio?:Inicio;revisao?:number};
 export default function Negociacoes({pedir,inicio,revisao=0}:Props){
   const [painel,definir]=useState<Painel>();
   const [edicao,editar]=useState<{inicio?:Inicio}|null>(inicio?{inicio}:null);
+  const [consignados,mostrarConsignados]=useState(false);
   const [id,selecionar]=useState('');
   const [ocupado,ocupar]=useState(false);
   const [erro,falhar]=useState('');
@@ -197,7 +223,7 @@ export default function Negociacoes({pedir,inicio,revisao=0}:Props){
   useEffect(()=>{if(erro)alerta.current?.focus()},[erro]);
   const item=painel?.negociacoes.find(n=>n.id===id);
   function abrir(novoId=''){
-    selecionar(novoId);editar(null);falhar('');avisar('');window.scrollTo(0,0);
+    selecionar(novoId);editar(null);mostrarConsignados(false);falhar('');avisar('');window.scrollTo(0,0);
   }
   async function enviar(dados:CriarNegociacao){
     const resposta=await executar('criar',dados);
@@ -220,6 +246,15 @@ export default function Negociacoes({pedir,inicio,revisao=0}:Props){
     {!painel?(!erro&&<p role="status">Carregando negociações…</p>):edicao?
       <Assistente p={painel} inicio={edicao.inicio} ocupado={ocupado} voltar={()=>abrir()} atualizar={()=>void executar('listar')} enviar={enviar}/>:
       item?<Detalhe key={item.id+'-'+item.versao} n={item} ocupado={ocupado} voltar={()=>abrir()} agir={agir} erro={erro} limparErro={()=>falhar('')}/>:
-      <Lista itens={painel.negociacoes} abrir={abrir} novo={()=>{editar({});avisar('');falhar('')}} bloqueio={ocupado} filtros={filtros} filtrar={filtrar}/>}
+      consignados?<Consignacoes p={painel} ocupado={ocupado} erro={erro} limparErro={()=>falhar('')} voltar={()=>abrir()}
+        vender={ciclo=>{abrir();editar({inicio:{ciclo}})}}
+        devolver={async dados=>{
+          if(!await executar('devolver',dados))return false;
+          avisar('Devolução registrada sem gerar títulos. Consulte o histórico de devoluções.');
+          window.scrollTo(0,0);
+          return true;
+        }}/>:
+      <Lista itens={painel.negociacoes} abrir={abrir} novo={()=>{editar({});avisar('');falhar('')}} bloqueio={ocupado}
+        consignacoes={()=>{abrir();mostrarConsignados(true)}} filtros={filtros} filtrar={filtrar}/>}
   </section>;
 }
