@@ -135,6 +135,8 @@ test('F7-H02 · consignação, compensação e reversão auditável',async t=>{
       ['Receber',cliente,1000000,'Pendente'],['Receber',cliente,4200000,'Pendente'],['Pagar',proprietario,4900000,'Pendente']]);
     assert.equal(lista[2].forma,'Repasse');
     assert.equal(lista[2].ordem,25);
+    assert.deepEqual(n.titulos,lista.map(({ordem,tipo,forma,valor,vencimento,estado})=>({
+      ordem,tipo,forma,valor,vencimento:new Date(vencimento).toISOString().slice(0,10),estado})));
     const [repasse]=await sql(`select vencimento=(emitido at time zone 'America/Sao_Paulo')::date as hoje
       from app_private.negociacao_titulos where negociacao=$1 and tipo='Pagar'`,[n.id]);
     assert.equal(repasse.hoje,true);
@@ -152,6 +154,7 @@ test('F7-H02 · consignação, compensação e reversão auditável',async t=>{
     const n=(await api()).negociacoes.find(x=>x.ciclo===primeira.id);
     const repasse=(await titulos(n)).find(t=>t.tipo==='Pagar');
     await liquidar(repasse);
+    assert.equal(localizar(await api(),n).titulos[2].estado,'Liquidado');
     await exigirBloqueio(n,'titulos');
     await estornar(repasse);
     const estornado=(await titulos(n))[2];
@@ -160,6 +163,7 @@ test('F7-H02 · consignação, compensação e reversão auditável',async t=>{
     assert.equal((await ciclo(primeira.id)).repasse,4900000);
     assert.deepEqual((await titulos(n))[2],estornado);
     assert.deepEqual((await titulos(n)).map(t=>t.estado),['Cancelado','Cancelado','Estornado']);
+    assert.deepEqual(r.titulos.map(t=>t.estado),['Cancelado','Cancelado','Estornado']);
   });
 
   await t.test('RP-028 · compensação registrada permite reverter uma vez e restaurar o atendimento sem republicar',async()=>{
@@ -179,6 +183,10 @@ test('F7-H02 · consignação, compensação e reversão auditável',async t=>{
     await anuncios('processar');
     const ganho=await lerLead();
     assert.equal(ganho.status,'Sucesso');
+    assert.ok(!l.ciclo&&!l.veiculo&&!l.placa);
+    assert.equal(ganho.ciclo,c.id);
+    assert.equal(ganho.placa,c.placa);
+    assert.equal(ganho.veiculo,c.marca+' '+c.modelo);
     assert.equal(ganho.negociacao,n.id);
     assert.equal(ganho.agenda.encerrada,true);
     const dados={...versao(n),motivo};
@@ -211,7 +219,8 @@ test('F7-H02 · consignação, compensação e reversão auditável',async t=>{
     assert.equal(restaurado.status,l.status);
     assert.equal(restaurado.responsavel,l.responsavel);
     assert.deepEqual(restaurado.agenda,l.agenda);
-    for(const k of ['negociacao','tipoNegociacao','cliente','ciclo','finalizado','vendedor'])
+    assert.deepEqual(r.titulos.map(t=>t.estado),['Estornado','Cancelado']);
+    for(const k of ['negociacao','tipoNegociacao','cliente','ciclo','veiculo','placa','finalizado','vendedor'])
       assert.equal(restaurado[k],l[k],k);
     assert.equal(restaurado.historico.length,ganho.historico.length+1);
     assert.equal((await ativos()).filter(x=>x.id===c.id).length,1);

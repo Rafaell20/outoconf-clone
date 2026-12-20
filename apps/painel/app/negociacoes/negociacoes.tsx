@@ -7,7 +7,7 @@ import {Icone} from '../icones';
 import Assistente from './assistente';
 import {Confirmar,Resumo,Totais} from './resumo';
 import Consignacoes,{incluir,PeriodoHistorico,periodoInicial} from './consignacoes';
-import {dataHora,estados,normalizar,numero,parcelas,tipos,type Inicio,type Negociacao,type Painel} from './dados';
+import {dataHora,dia,estados,normalizar,numero,parcelas,tipos,type Inicio,type Negociacao,type Painel} from './dados';
 import './negociacoes.css';
 
 const simbolos={'Em aprovação':'aberto',Aprovada:'pago',Finalizada:'pago',Cancelada:'fechar',Revertida:'atualizar'} as const;
@@ -96,7 +96,27 @@ function Lista({itens,abrir,novo,bloqueio,filtros,filtrar,consignacoes}:{
   </>;
 }
 
+const estadoTitulo={Pendente:'aguardando',Liquidado:'finalizada',Cancelado:'cancelada',Estornado:'revertida'};
+function Titulos({n}:{n:Negociacao}){
+  const titulos=[...(n.titulos??[])].sort((a,b)=>a.ordem-b.ordem);
+  if(!titulos.length&&!['Finalizada','Revertida'].includes(n.estado))return null;
+  return <section className="ng-cartao ng-titulos">
+    <h3>Títulos da negociação</h3>
+    {titulos.length?<ol aria-label="Títulos da negociação">
+      {titulos.map(t=><li key={t.ordem}>
+        <div><strong>{t.tipo} · {t.forma}</strong>
+          <small>Vencimento em <time dateTime={t.vencimento}>{dia(t.vencimento)}</time></small></div>
+        <strong>{moeda(t.valor)}</strong>
+        <span className={'ng-estado ng-'+estadoTitulo[t.estado]}>{t.estado}</span>
+      </li>)}
+    </ol>:<p>{n.total?'Os títulos desta negociação não estão disponíveis para consulta.':'Sem diferença financeira. Nenhum título gerado.'}</p>}
+    <p>Vencimentos reúne as despesas da loja. A liquidação dos títulos de negociação ficará disponível em uma etapa posterior do Financeiro.</p>
+  </section>;
+}
+
 function Movimentos({n}:{n:Negociacao}){
+  const repasse=n.titulos?.find(t=>t.tipo==='Pagar'&&t.forma==='Repasse');
+  const situacao=repasse?'Repasse '+repasse.estado.toLowerCase():'Situação do repasse indisponível';
   return <div className="ng-cartao ng-blocos">
     <div>
       <h3>Movimentos</h3>
@@ -104,14 +124,15 @@ function Movimentos({n}:{n:Negociacao}){
         n.estado==='Revertida'?<ul className="ng-efeitos">
           {n.ciclo&&<li><Icone nome="atualizar"/> Saída revertida sem republicar anúncios · {n.placa||n.modelo}</li>}
           {n.cicloEntrada&&<li><Icone nome="estoque"/> Entrada revertida · {n.entrada?.placa||n.entrada?.modelo}</li>}
-          <li><Icone nome="carteira"/> {n.total?'Títulos pendentes cancelados. Estornos preservados.':'Sem títulos financeiros'}</li>
+          <li><Icone nome="carteira"/> {n.total?'Confira os cancelamentos e estornos nos títulos da negociação.':'Sem títulos financeiros'}</li>
+          {n.consignado&&n.repasse!=null&&<li><Icone nome="carteira"/> {situacao} · {moeda(n.repasse)} para {n.proprietario}</li>}
           {n.lead&&<li><Icone nome="pessoas"/> Atendimento restaurado no CRM</li>}
         </ul>:
         n.estado!=='Finalizada'?<p>O estoque e os títulos só mudam após a finalização.</p>:<ul className="ng-efeitos">
           {n.ciclo&&<li><Icone nome="sair"/> Saída · {n.placa||n.modelo}</li>}
           {n.cicloEntrada&&<li><Icone nome="estoque"/> Entrada · {n.entrada?.placa||n.entrada?.modelo}</li>}
           <li><Icone nome="carteira"/> {n.total?parcelas(n.pagamentos.length)+(n.tipo==='Compra'?' a pagar':' a receber'):'Sem títulos financeiros'}</li>
-          {n.consignado&&n.repasse!=null&&<li><Icone nome="carteira"/> Repasse registrado · {moeda(n.repasse)} para {n.proprietario}</li>}
+          {n.consignado&&n.repasse!=null&&<li><Icone nome="carteira"/> {situacao} · {moeda(n.repasse)} para {n.proprietario}</li>}
           {n.lead&&<li><Icone nome="pago"/> Atendimento concluído no CRM</li>}
         </ul>}
     </div>
@@ -151,7 +172,10 @@ function Detalhe({n,ocupado,erro,voltar,agir,limparErro}:{
       </div>
     </div>
     <div className="ng-dupla">
-      <div className="ng-cartao"><Resumo dados={n}/></div>
+      <div className="ng-campos">
+        <div className="ng-cartao"><Resumo dados={n}/></div>
+        <Titulos n={n}/>
+      </div>
       <div className="ng-campos">
         <Totais dados={n}/>
         <Movimentos n={n}/>

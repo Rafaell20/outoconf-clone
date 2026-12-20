@@ -3,7 +3,7 @@ import {moeda} from '../../lib/custos';
 import type {CriarNegociacao} from '../../lib/negociacoes';
 import {Dinheiro} from '../estoque/valores';
 import {Icone} from '../icones';
-import {calcular,emReais,erroEtapa,etapasDe,formas,normalizar,novo,parcela,pedido,tipos,tituloSaida,
+import {calcular,emReais,erroEtapa,etapasDe,formas,normalizar,novo,numero,parcela,pedido,tipos,tituloSaida,
   type Calculo,type Etapa,type Inicio,type Painel,type Rascunho,type Tipo} from './dados';
 import {Confirmar,Resumo,Totais} from './resumo';
 import Veiculos from './veiculos';
@@ -36,7 +36,8 @@ function Cliente({d,c,p,mudar}:{p:Painel}&Campos){
           {p.leads.map(l=><option key={l.id} value={l.id}>{l.nome}</option>)}
         </select>
       </label>
-      {c.lead&&<small>Os dados vinculados ao atendimento serão mantidos. O CRM será atualizado ao finalizar a negociação.</small>}
+      {c.lead?<small>Os dados vinculados ao atendimento serão mantidos. O CRM será atualizado ao finalizar a negociação.</small>:
+        <p>Inicie o atendimento no CRM para vinculá-lo aqui. <a href="/conta#crm" target="_blank" rel="noopener noreferrer">Abra o CRM em outra aba</a>, selecione o cliente e use <strong>Iniciar atendimento</strong>. Ao voltar, escolha <strong>Atualizar opções</strong>.</p>}
     </>}
     {!c.lead?.cliente&&p.clientes.length>0&&<label>Buscar cliente por nome
       <input type="search" value={busca} onChange={e=>buscar(e.target.value)} placeholder="Digite parte do nome"/>
@@ -54,6 +55,7 @@ function Cliente({d,c,p,mudar}:{p:Painel}&Campos){
 }
 
 function Pagamentos({d,c,mudar}:Campos){
+  const primeiroClique=useRef(false);
   if(!c.total)return <p className="ng-nota">Os valores se compensam. A negociação seguirá sem parcelas e sem títulos financeiros.</p>;
   const linhas=d.pagamentos;
   const alterar=(i:number,x:Partial<typeof linhas[number]>)=>mudar({pagamentos:linhas.map((l,j)=>i===j?{...l,...x}:l)});
@@ -68,7 +70,14 @@ function Pagamentos({d,c,mudar}:Campos){
           </select>
         </label>
         <label>Vencimento {i+1}<input type="date" required value={l.vencimento} onChange={e=>alterar(i,{vencimento:e.target.value})}/></label>
-        <Dinheiro obrigatorio rotulo={'Valor '+(i+1)} texto={l.valor} alterar={valor=>alterar(i,{valor})}/>
+        <div onPointerDownCapture={e=>{primeiroClique.current=e.target!==document.activeElement}}
+          onFocus={e=>{if(e.target instanceof HTMLInputElement)e.target.select()}}
+          onClick={e=>{
+            if(primeiroClique.current&&e.target instanceof HTMLInputElement)e.target.select();
+            primeiroClique.current=false;
+          }}>
+          <Dinheiro obrigatorio rotulo={'Valor '+(i+1)} texto={l.valor} alterar={valor=>alterar(i,{valor})}/>
+        </div>
         <div className="ng-linha ng-acoes-parcela">
           {c.saldo!==0&&c.pagamentos[i].valor+c.saldo>0&&<button type="button" onClick={()=>alterar(i,{valor:emReais(c.pagamentos[i].valor+c.saldo)})}>Completar saldo</button>}
           {linhas.length>1&&<button type="button" aria-label={'Remover parcela '+(i+1)} onClick={()=>mudar({pagamentos:linhas.filter(x=>x.chave!==l.chave)})}><Icone nome="fechar"/> Remover</button>}
@@ -97,6 +106,8 @@ export default function Assistente({p,inicio,ocupado,voltar,atualizar,enviar}:Pr
   const etapas=etapasDe(d.tipo);
   const indice=etapas.indexOf(etapa);
   const revisao=etapa==='Resumo';
+  const concorrentes=revisao&&c.saida?p.negociacoes.filter(n=>n.ciclo===c.saida?.id&&n.chave!==d.chave&&
+    (n.estado==='Em aprovação'||n.estado==='Aprovada')):[];
   const resumo=indice>=2;
   function mudar(x:Partial<Rascunho>){definir({...d,...x});falhar('')}
   function escolher(tipo:Tipo){
@@ -119,6 +130,7 @@ export default function Assistente({p,inicio,ocupado,voltar,atualizar,enviar}:Pr
     }
     if(revisao){void enviar(pedido(d,c));return}
     const proxima=etapas[indice+1];
+    if(proxima==='Resumo'&&c.saida)atualizar();
     if(proxima==='Pagamento'&&d.pagamentos.length===1&&!d.pagamentos[0].valor&&c.total>0){
       mudar({pagamentos:[{...d.pagamentos[0],valor:emReais(c.total)}]});
     }
@@ -177,6 +189,14 @@ export default function Assistente({p,inicio,ocupado,voltar,atualizar,enviar}:Pr
           <small>{d.observacao.length} de 500 caracteres</small>
         </div>}
         {revisao&&<>
+          {concorrentes.length>0&&<div role="status" className="ng-concorrentes">
+            <Icone nome="alerta"/>
+            <div>
+              <strong>Já existe proposta para este veículo.</strong>
+              <ul>{concorrentes.map(n=><li key={n.id}>{numero(n.numero)} · {n.estado}</li>)}</ul>
+              <p>Você pode enviar outra proposta. Só uma delas poderá ser finalizada.</p>
+            </div>
+          </div>}
           <Resumo dados={{...pedido(d,c),clienteNome:c.cliente?.nome||'',placa:c.saida?.placa,
             modelo:c.saida?[c.saida.marca,c.saida.modelo].join(' '):undefined}} atendimento={c.lead?.nome}/>
           <p className="ng-nota">Ao enviar, você registra a proposta para aprovação. Apenas a finalização altera o estoque e gera os títulos.</p>

@@ -96,6 +96,14 @@ test('F7-H02 · consignada, margem, reversão conferida, filtros e devolução s
   await expect(area(p).getByRole('dialog')).toContainText(/repasse.*49\.000,00/i);
   const final=await enviar(p,'finalizar','Confirmar finalização');
   expect(final.negociacoes.find(x=>x.id===venda.id)).toMatchObject({estado:'Finalizada',total:5200000,repasse:4900000,margem:300000});
+  const titulos=area(p).getByRole('list',{name:'Títulos da negociação'}).getByRole('listitem');
+  const repasse=titulos.filter({hasText:'Repasse'});
+  await expect(titulos).toHaveCount(2);
+  await expect(repasse).toHaveCount(1);
+  await expect(repasse).toContainText('Pagar');
+  await expect(repasse).toContainText('49.000,00');
+  await expect(repasse).toContainText('Pendente');
+  await expect(titulos.filter({hasText:'Receber'})).toContainText('52.000,00');
   await largura(p);
   await p.screenshot({path:info.outputPath('venda-consignada.png'),fullPage:true});
   await botao(p,'Reverter negociação').click();
@@ -107,6 +115,9 @@ test('F7-H02 · consignada, margem, reversão conferida, filtros e devolução s
   const revertida=await enviar(p,'reverter','Confirmar reversão');
   expect(revertida.negociacoes.find(x=>x.id===venda.id)?.estado).toBe('Revertida');
   await expect(area(p)).toContainText('Condições da negociação alteradas');
+  await expect(area(p)).toContainText('Repasse cancelado');
+  await expect(repasse).toContainText('Cancelado');
+  await expect(titulos.filter({hasText:'Pendente'})).toHaveCount(0);
   await expect(botao(p,'Reverter negociação')).toHaveCount(0);
   expect((await patio()).veiculos.some(x=>x.id===ciclo)).toBe(true);
   await botao(p,'Voltar à lista').click();
