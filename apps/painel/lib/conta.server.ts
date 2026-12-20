@@ -3,7 +3,10 @@ import {lerJson,problema,protegerOrigem,resposta} from './http.ts';
 
 type Resultado={data?:unknown;status?:number;token?:string|null;campo?:string};
 export type Contexto={ip?:string;dispositivo?:string;atividade?:boolean;financeiro?:boolean;pessoas?:boolean;estoque?:'anuncios'|'crm'|'patio'|'financeiro'|'preparacao';loja?:string};
-export type Identidade=(dados:Record<string,unknown>,token?:string,contexto?:Contexto)=>Promise<Resultado>;
+type SessaoOnline={token?:string;cookie:(id:string|null)=>string};
+export type Identidade=((dados:Record<string,unknown>,token?:string,contexto?:Contexto)=>Promise<Resultado>) & {
+  online?:SessaoOnline;
+};
 export const versao=(v:string)=>createHash('sha256').update(v).digest('hex');
 const publicas=new Set(['entrar','google','confirmar','recuperar','redefinir']);
 const mensagens:Record<number,string>={
@@ -21,7 +24,7 @@ export function tokenDaConta(req:Request,nome='rp_piloto'){
 // Conferir o vínculo antes de validar o formulário. A RPC faz a conferência
 // definitiva, dentro da transação, inclusive se a loja mudar neste intervalo.
 export async function validarSessaoDoPiloto(req:Request,executar:Identidade){
-  const token=tokenDaConta(req);
+  const token=executar.online ? executar.online.token : tokenDaConta(req);
   const ausente=()=>problema(401,'sessao_ausente','Entre novamente.');
   if(!token||!(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(token)))return ausente();
   const recebido=req.headers.get('x-conta-versao');
@@ -57,8 +60,10 @@ export async function atenderConta(req:Request,executar:Identidade,remota=false)
   const acao=typeof d.acao==='string'?d.acao:'';
   const nome=remota?'rp_conta_remota':'rp_piloto';
   const escopo=remota?'/api/conta':'/api';
-  const token=tokenDaConta(req,nome);
+  const token=executar.online ? executar.online.token : tokenDaConta(req,nome);
   if(token&&!/^[\da-f-]{36}$/i.test(token))return problema(401,'sessao',mensagens[401]);
+  const cookiePara=(id:string|null)=>executar.online ? executar.online.cookie(id) :
+    nome+'='+(id||'')+'; HttpOnly; SameSite=Strict; Path='+escopo+'; Max-Age='+(id?3600:0);
   const recebido=req.headers.get('x-conta-versao');
   if(!publicas.has(acao)&&(!token||((acao!=='painel'||recebido!==null)&&recebido!==versao(token))))
     return problema(401,'sessao',mensagens[401]);
@@ -74,7 +79,7 @@ export async function atenderConta(req:Request,executar:Identidade,remota=false)
     const r=await executar(d,token,origemDaSessao(req));
     if(acao==='sair'&&r.status===503){
       const falha=problema(503,'saida_incompleta','Acesso local encerrado. Não foi possível confirmar a revogação remota.');
-      falha.headers.set('Set-Cookie',nome+'=; HttpOnly; SameSite=Strict; Path='+escopo+'; Max-Age=0');
+      falha.headers.set('Set-Cookie',cookiePara(null));
       return falha;
     }
     if(r.status===422)return problema(422,'validacao','Confira os dados.',[{campo:r.campo??'acao',motivo:'Confira os dados da operação.'}]);
@@ -84,7 +89,7 @@ export async function atenderConta(req:Request,executar:Identidade,remota=false)
         r.status===403&&acao==='todas'?'Confirme a senha atual.':mensagens[r.status];
       return problema(msg?r.status:503,'conta_'+(msg?r.status:503),msg||mensagens[503]);
     }
-    const cookie=r.token===undefined?undefined:nome+'='+(r.token||'')+'; HttpOnly; SameSite=Strict; Path='+escopo+'; Max-Age='+(r.token?3600:0);
+    const cookie=r.token===undefined?undefined:cookiePara(r.token);
     const result=resposta(r.data,200,cookie);
     const atual=r.token??(r.token===undefined&&!publicas.has(acao)?token:null);
     if(atual)result.headers.set('x-conta-versao',versao(atual));

@@ -1,3 +1,4 @@
+import { configuracaoOnline } from './ambiente-online.server.ts';
 import { randomUUID } from 'node:crypto';
 
 const cabecalhos = {'Cache-Control':'private, no-store', Vary:'Cookie'};
@@ -18,6 +19,19 @@ export function problema(status:number, code:string, title:string, errors?: {cam
 export function protegerOrigem(request:Request) {
   const url = new URL(request.url);
   const host = request.headers.get('host') || url.host;
+  if(process.env.VERCEL){
+    const online=configuracaoOnline();
+    if(online){
+      const origem=request.headers.get('origin');
+      // O Next pode reconstruir req.url com o endereço interno do servidor.
+      // Exigir o host público configurado também quando a plataforma termina o TLS.
+      const interno=['127.0.0.1','localhost','[::1]','n'].includes(url.hostname);
+      const https=url.origin===online.origem||(interno&&request.headers.get('x-forwarded-proto')==='https');
+      if(https&&'https://'+request.headers.get('host')===online.origem&&
+          (origem===online.origem||(request.method==='GET'&&origem===null)))return;
+      return problema(403,'acesso_negado','Origem não autorizada.');
+    }
+  }
   // Next normaliza o loopback. Exigir também a porta original.
   if (!['127.0.0.1','localhost'].includes(url.hostname) ||
       !['127.0.0.1','localhost'].some(h=>host===h+(url.port?':'+url.port:'')) ||

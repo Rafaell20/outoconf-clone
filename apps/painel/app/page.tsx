@@ -1,3 +1,5 @@
+import { headers } from 'next/headers';
+import { configuracaoOnline } from '../lib/ambiente-online.server';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import Conta from './conta/conta';
@@ -9,7 +11,9 @@ import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
-export default function Inicio() {
+export default async function Inicio() {
+  const online=configuracaoOnline();
+  if(online&&online.origem==='https://'+(await headers()).get('host'))return <Conta remoto online financeiro/>;
   if(configuracaoConta())redirect('/conta');
   const marca = ['public','apps/painel/public'].some(dir=>existsSync(join(process.cwd(),dir,'brand','marca.png')));
   const config = configuracao();
