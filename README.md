@@ -122,6 +122,12 @@ O primeiro comando verifica tokens visuais e padrões de configuração. A verif
 
 No Windows local, a suíte Playwright usa o Google Chrome instalado. Em CI e nos demais ambientes use `npx playwright install chromium`. Pare a demonstração antes da rodada para garantir que a suíte execute a compilação mais recente. Os testes usam larguras de 390, 768 e 1440 pixels.
 
+## Build do painel na Vercel
+
+Use a raiz do repositório como **Root Directory**. O comando `npm run build` compila `apps/painel`. O arquivo `vercel.json` indica ao Next.js na Vercel onde encontrar `apps/painel/.next`. Depois de compilar, execute `node scripts/verificar-build.mjs` para validar a saída e a rota da API, como no CI.
+
+A página pública fica em **Acesso restrito**. O deploy não cria usuários. O piloto e as contas de demonstração são exclusivos do ambiente local. Não envie os arquivos de ambiente, as bases ou os dados de teste para a Vercel.
+
 ## Fluxo de contribuição
 
 Inclua o identificador da história no commit. Mantenha os testes sintéticos e as migrações versionados. As revisões técnicas e de QA precedem a integração. Compare o histórico de versões antes de aplicar mudanças no destino autorizado. Nunca execute as rotinas de dados fictícios no banco remoto.

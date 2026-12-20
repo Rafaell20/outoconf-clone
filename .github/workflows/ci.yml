@@ -28,6 +28,7 @@ jobs:
       - run: npm run test:db
       - run: npm run test:http
       - run: npm run build
+      - run: node scripts/verificar-build.mjs
       - run: npx playwright install chromium
       - run: npm run e2e
       - run: npm run e2e:piloto
