@@ -6,6 +6,7 @@ import {supabase,type Credencial} from './homologacao.server.ts';
 import {problema,protegerOrigem} from './http.ts';
 import {atenderCustos} from './custos-conta.server.ts';
 import {atenderEstoque} from './estoque.server.ts';
+import {atenderDocumentos} from './documentos.server.ts';
 import {atenderNegociacoes} from './negociacoes.server.ts';
 import {atenderAnuncios} from './anuncios.server.ts';
 import {atenderPessoas} from './pessoas.server.ts';
@@ -18,7 +19,7 @@ const nome='__Host-rp_conta';
 const rotas=new Map<string,(r:Request,id:Identidade)=>Promise<Response>>([
   ['/api/conta',(r,id)=>atenderConta(r,id,true)],
   ['/api/custos',atenderCustos],['/api/estoque',atenderEstoque],['/api/pessoas',atenderPessoas],
-  ['/api/negociacoes',atenderNegociacoes],
+  ['/api/documentos',atenderDocumentos],['/api/negociacoes',atenderNegociacoes],
   ['/api/preparacao',atenderPreparacao],['/api/crm',atenderCRM],['/api/anuncios',atenderAnuncios]
 ]);
 

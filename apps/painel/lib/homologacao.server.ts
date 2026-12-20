@@ -7,7 +7,7 @@ export class EmailNaoConfirmado extends Error {}
 
 type Config = { url:string; chave:string; piloto:boolean; producao?:boolean; origem?:string; acessos?:readonly string[] };
 type Operacao = 'rp_abrir_sessao'|'rp_sair'|'rp_custos'|'rp_cadastrar_custo'|'rp_pagar_custo'
-  |'rp_negociacoes'|'rp_anuncios'|'rp_crm'|'rp_estoque'|'rp_financeiro_veiculo'|'rp_preparacao'|'rp_custos_conta'|'rp_pessoas'
+  |'rp_documentos'|'rp_negociacoes'|'rp_anuncios'|'rp_crm'|'rp_estoque'|'rp_financeiro_veiculo'|'rp_preparacao'|'rp_custos_conta'|'rp_pessoas'
   |'rp_entrar_conta'|'rp_conta'|'rp_sessoes'|'rp_revogar';
 export type Banco = {
   validarSessao(token:string):void;

@@ -1,5 +1,5 @@
 // Apenas identificadores conhecidos podem ser exibidos pelo piloto ou pela API online.
-const camposValidos=new Set(['termo','titulos','compensacao','dependencias','pagamentos','desconto','servicos','descricaoServicos','entrega','lead',
+const camposValidos=new Set(['titulo','texto','signatarios','termo','titulos','compensacao','dependencias','pagamentos','desconto','servicos','descricaoServicos','entrega','lead',
   'edicao','versaoEstoque','conta','portal','preco','semContato','revisado','regra','intervalo','evento','quadro',
   'resultado','ciclo','acessorios','pausa','vendedorAgenda','observacaoFinal','quitacao','tipoNegociacao','lote','destino','automacao','motivos','dias','meses','aceite','telefone','veiculo','configurar','acesso',
   'agenda','quando','vendedor','proposta','financiamento','negociacao','status','nota','outro','documento','nascimento','cpf',

@@ -1,0 +1,66 @@
+.nd-painel{
+  display:grid;gap:20px;min-width:0;overflow-wrap:anywhere;
+  container:documentos / inline-size;
+}
+.nd-painel :is(label,details,article,li,form,button,fieldset){min-width:0;max-width:100%}
+.nd-painel label{display:grid;gap:7px;font-size:14px;font-weight:600}
+.nd-painel :is(input,select,textarea){font-size:14px;font-weight:400;width:100%}
+.nd-painel h2{margin-bottom:4px}
+.nd-painel button{white-space:normal}
+.nd-titulo{display:flex;align-items:center;gap:13px}
+.nd-titulo>span{display:grid;place-items:center;flex:none;width:46px;height:46px;color:var(--accent);background:var(--tint);border-radius:12px}
+.nd-abertura p{flex:1 1 30em}
+.nd-modelos,.nd-emitidos,.nd-minuta,.nd-comparacao,.nd-assinaturas,.nd-variaveis,.nd-signatarios{
+  display:grid;align-content:start;gap:16px;
+}
+.nd-modelos,.nd-emitidos{padding-top:22px;border-top:1px solid var(--line)}
+.nd-emitidos{scroll-margin-block:20px}
+.nd-emitidos:focus{outline:none}
+.nd-painel .nd-emitidos h3,.nd-painel .nd-modelos h3{font-size:18px}
+.nd-escolha{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:14px}
+.nd-modelos details summary{font-size:14px;font-weight:600;width:fit-content;padding-block:8px}
+.nd-texto{
+  overflow-wrap:anywhere;white-space:pre-wrap;max-height:350px;overflow:auto;line-height:1.7;
+  background:var(--field);padding:18px;border:1px solid var(--line);border-radius:10px;font-size:14px;
+}
+.nd-texto small{display:block;margin-bottom:14px}
+.nd-texto mark{display:block;color:var(--warn);background:var(--honey);border-left:3px solid var(--warn);padding-left:6px}
+.nd-editor,.nd-comparacao{border:1px solid var(--line);padding:20px;border-radius:12px}
+.nd-colunas,.nd-edicao{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(290px,1fr);gap:20px;align-items:start}
+.nd-edicao textarea{font-family:inherit;line-height:1.65;min-height:260px}
+.nd-variaveis,.nd-assinaturas{background:var(--field);border:1px solid var(--line);padding:20px;border-radius:12px}
+.nd-variaveis>.ng-linha{gap:7px}
+.nd-variaveis button{padding:8px 10px;font-size:13px;min-height:40px;background:var(--panel)}
+.nd-emitidos>.ng-par>label{flex:0 1 440px}
+.nd-painel .nd-folha{
+  display:grid;gap:18px;padding:clamp(18px,3vw,36px);border-radius:8px;background:var(--cream);color:var(--ink);
+  line-height:1.55;border:1px solid var(--line);font-size:14px;
+}
+.nd-painel .nd-folha h3{font-family:Georgia,serif;line-height:1.2;font-size:clamp(22px,2.2vw,30px);letter-spacing:-.02em}
+.nd-folha>.ng-par:first-child{padding-bottom:18px;border-bottom:1px solid var(--control);font-size:13px}
+.nd-corpo{white-space:pre-wrap;min-height:150px;padding-block:12px;line-height:1.75;max-height:600px;overflow:auto}
+.nd-rodape{font-size:12px;border-top:1px solid var(--control);padding-top:14px}
+.nd-painel .nd-assinaturas input,.nd-painel .nd-assinaturas textarea{background:var(--panel)}
+.nd-painel fieldset{display:grid;gap:12px;padding:14px;border:1px solid var(--control);border-radius:9px}
+.nd-painel legend{padding:0 6px;font-size:14px;font-weight:650}
+.nd-progresso,.nd-signatarios li{display:grid;gap:8px;font-size:14px}
+.nd-progresso progress{width:100%;height:9px;accent-color:var(--green)}
+.nd-signatarios li{border-top:1px solid var(--line);padding-top:14px}
+.nd-signatarios button{font-size:13px;padding-inline:10px}
+@container documentos (max-width:800px){
+  .nd-colunas,.nd-edicao{grid-template-columns:minmax(0,1fr)}
+  .nd-painel .nd-escolha{grid-template-columns:minmax(0,1fr)}
+  .nd-painel .nd-emitidos>.ng-par>label{flex:1 1 100%}
+  .nd-titulo{align-items:flex-start}
+  .nd-variaveis,.nd-editor,.nd-assinaturas,.nd-comparacao{padding:14px}
+}
+@container documentos (max-width:480px){
+  .nd-painel .ng-linha button,.nd-painel>.ng-par button,.nd-modelos>.ng-par button{flex:1 1 auto}
+  .nd-painel form :is(input,textarea){font-size:16px}
+  .nd-painel .nd-variaveis button{min-height:44px}
+  .nd-painel .nd-edicao{gap:14px}
+  .nd-titulo>span{display:none}
+  .nd-variaveis,.nd-editor,.nd-comparacao{border:0;padding-inline:0;background:none}
+  .nd-painel .nd-assinaturas{padding:12px}
+  .nd-painel fieldset{padding:10px}
+}

@@ -28,7 +28,8 @@ async function retratoInicial(db) {
     '20261220143236_crm_previa.sql','20261220144947_anuncios.sql',
     '20261220185019_producao_restrita.sql',
     '20261220194741_cadastro_equipe.sql','20261220220605_negociacoes.sql',
-    '20261220222744_consignacao_reversao.sql','20261220230458_negociacoes_crm_titulos.sql'
+    '20261220222744_consignacao_reversao.sql','20261220230458_negociacoes_crm_titulos.sql',
+    '20261220231604_documentos_negociacao.sql'
   ]);
   const lojas = await linhas(`
     select r.id::int as loja, r.ativa, count(v.usuario_id)::int as vinculos,
@@ -52,7 +53,7 @@ async function retratoInicial(db) {
     where n.nspname in ('app_private','conferencia') and c.relkind in ('r','S')
     order by 1,2`);
   const tabelas = relacoes.filter(r=>r.relkind==='r');
-  assert.equal(tabelas.length,38);
+  assert.equal(tabelas.length,41);
   assert.deepEqual(tabelas.filter(t=>t.relname.startsWith('negociac')).map(t=>t.relname).sort(),
     ['negociacao_devolucoes','negociacao_historico','negociacao_titulos','negociacoes']);
   for(const tabela of tabelas) assert.ok(tabela.relrowsecurity,tabela.relname);
@@ -79,7 +80,7 @@ async function retratoInicial(db) {
     select n.nspname,p.proname,pg_get_functiondef(p.oid) as definicao,p.proacl::text
     from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname in ('app_private','conferencia','public') and p.prokind='f' order by 1,2,3`);
-  assert.equal(funcoes.filter(f=>f.nspname==='public' && f.proname.startsWith('rp_')).length,17);
+  assert.equal(funcoes.filter(f=>f.nspname==='public' && f.proname.startsWith('rp_')).length,18);
   return {versoes,lojas,permissoes,esquemas,relacoes,colunas,restricoes,indices,politicas,funcoes};
 }
 
