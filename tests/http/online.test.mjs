@@ -13,6 +13,7 @@ const login={acao:'entrar',email:'gestor@example.invalid',senha:'teste-ficticio'
 const painel={loja:'1',nome:'Matriz',lojas:[{id:'1',nome:'Matriz'}],gestor:true,permissoes:[],alertas:[]};
 const listar={acao:'listar',dados:{}};
 const consulta={p_loja:'1',p_acao:'listar',p_dados:{}};
+const rotaCadastro='/auth/v1/signup?redirect_to='+encodeURIComponent(origem+'/');
 
 test('F6-H05 · só habilita a homologação online na origem HTTPS e no ambiente previstos',()=>{
   assert.ok(configuracaoOnline(ambiente));
@@ -26,7 +27,7 @@ test('F6-H05 · só habilita a homologação online na origem HTTPS e no ambient
   for(const campos of invalidas)assert.equal(configuracaoOnline({...ambiente,...campos}),null,Object.keys(campos).join(', '));
 });
 
-function simular(t,restricoes={}){
+function simular(t,restricoes={},respostas={}){
   const conta=()=>process.env.RP_AMBIENTE==='producao'?{...painel,producaoRestrita:true,...restricoes}:painel;
   const anteriores=new Map([...Object.keys(ambiente),'RP_DEMO','RP_ORIGEM','RP_ACESSOS'].map(k=>[k,process.env[k]]));
   t.after(()=>{
@@ -47,18 +48,20 @@ function simular(t,restricoes={}){
     chamadas.push({rota,args,metodo:req.method,destino:url.origin,chave:req.headers.get('apikey'),
       auth:req.headers.get('authorization')});
     switch(rota){
+      case rotaCadastro:return respostas.cadastro?.()??Response.json({id:randomUUID(),email:args.email});
       case '/auth/v1/token?grant_type=password':
         return Response.json({expires_in:3600,refresh_token:refresh,...auth});
-      case '/rest/v1/rpc/rp_entrar_conta':return Response.json('1');
-      case '/rest/v1/rpc/rp_conta':return Response.json(conta());
-      case '/rest/v1/rpc/rp_custos_conta':return Response.json({itens:[],loja:'1'});
+      case '/rest/v1/rpc/rp_entrar_conta':return respostas.entrada?.()??Response.json('1');
+      case '/rest/v1/rpc/rp_conta':return respostas.conta?.(args)??Response.json(conta());
+      case '/rest/v1/rpc/rp_custos_conta':return Response.json(args.p_acao==='cadastrar'?
+        {criado:true,item:args.p_dados}:{itens:[],loja:'1'});
       case '/rest/v1/rpc/rp_preparacao':
         return Response.json({code:'PT409',details:'chassi',message:'conteudo interno'},{status:409});
       case '/rest/v1/rpc/rp_pessoas':return Response.json({pessoas:[],contatos:[]});
       case '/rest/v1/rpc/rp_crm':return Response.json({leads:[],equipe:[]});
       case '/rest/v1/rpc/rp_estoque':
         if(args.p_loja!=='1')return Response.json({code:'PT404'},{status:404});
-        return Response.json({veiculos:[],gestor:true});
+        return Response.json({veiculos:[],gestor:conta().gestor});
       case '/rest/v1/rpc/rp_sair':return Response.json(1);
       case '/auth/v1/logout?scope=local':return new Response(null,{status:204});
       default:throw Error('Destino fora do contrato');
@@ -76,6 +79,11 @@ function simular(t,restricoes={}){
     const resposta=texto+JSON.stringify([...r.headers]);
     for(const sigilo of [jwt,auth.access_token,refresh,login.senha,ambiente.RP_SESSAO_CHAVE,'access_token','refresh_token'])
       assert.ok(!resposta.includes(sigilo),'A resposta deve preservar as credenciais.');
+    if(corpo?.acao==='cadastrar'){
+      assert.equal(r.headers.get('set-cookie'),null);
+      assert.equal(r.headers.get('x-conta-versao'),null);
+      assert.doesNotMatch(resposta,/@example\.invalid|conteudo interno/i);
+    }
     const json=JSON.parse(texto);
     if(status>=400){
       assert.match(r.headers.get('content-type'),/problem\+json/);
@@ -215,7 +223,7 @@ test('F6-H06 · produção restrita exige dois e-mails individuais distintos ap�
     assert.equal(configuracaoOnline({...env,...invalido}),null);
 });
 
-test('F6-H06 · endereço fora da lista é barrado antes do Auth e divergência de identidade recebe o mesmo 403',async t=>{
+test('F6-H06 · divergência de identidade ou falta de confirmação impede acessar a loja',async t=>{
   const {auth,enviar,chamadas}=simular(t);
   Object.assign(process.env,producao);
   const recusar=async email=>{
@@ -226,12 +234,11 @@ test('F6-H06 · endereço fora da lista é barrado antes do Auth e divergência 
     const {trace_id,...publico}=problema;
     return publico;
   };
-  const fora=await recusar(terceiro);
-  assert.equal(chamadas.length,0);
+  const divergente=await recusar(terceiro);
   for(const email of [segundo,terceiro,undefined]){
     auth.user.email=email;
     const antes=chamadas.length;
-    assert.deepEqual(await recusar(login.email),fora);
+    assert.deepEqual(await recusar(login.email),divergente);
     assert.deepEqual(chamadas.slice(antes).map(c=>c.rota),
       ['/auth/v1/token?grant_type=password','/auth/v1/logout?scope=local']);
   }
@@ -286,14 +293,13 @@ test('F6-H06 · alternar o ambiente ou alterar a lista invalida cookies anterior
   await invalidar(restrita);
 });
 
-test('F6-H06 · convite, consulta, conciliação e publicação ficam bloqueados antes das mutações',async t=>{
+test('F6-H06 · consulta, conciliação e publicação ficam bloqueadas antes das mutações',async t=>{
   const {entrar,enviar,chamadas}=simular(t);
   Object.assign(process.env,producao);
   const sessao=await entrar();
   const antes=chamadas.length;
   const id=randomUUID();
   for(const [modulo,corpo] of [
-    ['conta',{acao:'convidar',loja:'1',perfil:'Vendedor',nome:'Contato fictício',email:terceiro}],
     ['preparacao',{acao:'consultar',dados:{id,versao:1,autorizado:true,ativo:true}}],
     ['preparacao',{acao:'conciliar',dados:{id,versao:1,protocolo:randomUUID()}}],
     ['anuncios',{acao:'publicar',dados:{conta:randomUUID(),ciclo:id,versao:1}}]
@@ -326,4 +332,194 @@ test('F6-H06 · ao mudar a proteção da loja, a sessão anterior deixa de servi
   restricoes.producaoRestrita=false;
   await enviar('conta',{acao:'painel'},sessao,401);
   await enviar('custos',null,sessao,401);
+});
+
+const cadastro={acao:'cadastrar',email:'  '+terceiro.toUpperCase()+' ',senha:login.senha};
+const convite={acao:'convidar',loja:'1',perfil:'Vendedor',nome:'Contato fictício',email:terceiro};
+
+test('F6-H07 · o painel limpa a sessão revogada sem permitir que outra origem ou versão apague o cookie',async t=>{
+  const respostas={};
+  const {entrar,enviar,chamadas}=simular(t,{},respostas);
+  Object.assign(process.env,producao);
+  const sessao=await entrar();
+  const antes=chamadas.length;
+  respostas.conta=()=>Response.json({code:'PT401'},{status:401});
+  const painel={acao:'painel'};
+  for(const [cabecalhos,status] of [
+    [{},401],
+    [{...sessao,origin:'https://outra.example.invalid'},403],
+    [{...sessao,origin:undefined},403],
+    [{...sessao,host:'outra.example.invalid'},403],
+    [{...sessao,'x-conta-versao':'antiga'},401]
+  ]){
+    const {headers}=await enviar('conta',painel,cabecalhos,status);
+    assert.equal(headers.get('set-cookie'),null);
+    assert.equal(headers.get('x-conta-versao'),null);
+  }
+  assert.equal(chamadas.length,antes);
+  const {headers}=await enviar('conta',painel,sessao,401);
+  assert.deepEqual(chamadas.slice(antes).map(c=>c.rota),['/rest/v1/rpc/rp_conta']);
+  assert.equal(headers.get('x-conta-versao'),null);
+  const cookie=headers.get('set-cookie');
+  assert.match(cookie,/^__Host-rp_conta=;/);
+  for(const item of ['Secure','HttpOnly','SameSite=Strict','Path=/','Max-Age=0'])
+    assert.ok(cookie.split(/;\s*/).includes(item),item);
+  assert.doesNotMatch(cookie,/;\s*Domain=/i);
+});
+
+test('F6-H07 · cadastro em produção envia só e-mail normalizado e senha, sem abrir loja nem sessão',async t=>{
+  const {enviar,chamadas}=simular(t);
+  Object.assign(process.env,producao);
+  for(const senha of ['Teste01!', 'á'.repeat(36), 'a'.repeat(72)]){
+    const {data}=await enviar('conta',{...cadastro,senha},{'x-forwarded-host':'outra.example.invalid'});
+    assert.deepEqual(data,{cadastro:'confirmar'});
+    assert.deepEqual(chamadas.at(-1),{rota:rotaCadastro,metodo:'POST',destino:ambiente.SUPABASE_URL,
+      chave:ambiente.SUPABASE_PUBLISHABLE_KEY,auth:null,args:{email:terceiro,password:senha}});
+  }
+  await enviar('conta',{acao:'painel'},{},401);
+  await enviar('estoque',listar,{},401);
+  assert.equal(chamadas.length,3);
+});
+
+test('F6-H07 · homologação, origem, perfil, loja e limites de senha protegem o cadastro antes do Auth',async t=>{
+  const {enviar,chamadas}=simular(t);
+  await enviar('conta',cadastro,{},403);
+  Object.assign(process.env,producao);
+  await enviar('conta',cadastro,{origin:'https://outra.example.invalid'},403);
+  await enviar('conta',cadastro,{origin:undefined},403);
+  for(const invalido of [{perfil:'Revenda'},{loja:'1'},{email:'sem-endereco'},{email:''},{senha:12345678},
+    {senha:'Teste01'},{senha:'😀'.repeat(7)},{senha:'Teste01!\0'},{senha:'a'.repeat(73)},{senha:'á'.repeat(36)+'a'}]){
+    await enviar('conta',{...cadastro,...invalido},{},422);
+  }
+  assert.equal(chamadas.length,0);
+});
+
+test('F6-H07 · resposta do cadastro não identifica se o e-mail já existe',async t=>{
+  const respostas={};
+  const {enviar,chamadas}=simular(t,{},respostas);
+  Object.assign(process.env,producao);
+  for(const code of ['email_exists','user_already_exists']){
+    respostas.cadastro=()=>Response.json({code,msg:'conteudo interno '+terceiro},{status:422});
+    const {data}=await enviar('conta',cadastro);
+    assert.deepEqual(data,{cadastro:'confirmar'});
+  }
+  assert.deepEqual(chamadas.map(c=>c.rota),[rotaCadastro,rotaCadastro]);
+});
+
+test('F6-H07 · se o Auth confirmar automaticamente, o cadastro revoga o token e retorna 503',async t=>{
+  const respostas={};
+  const {enviar,chamadas,auth,jwt}=simular(t,{},respostas);
+  Object.assign(process.env,producao);
+  respostas.cadastro=()=>Response.json({...auth,user:{...auth.user,email:terceiro},expires_in:3600,refresh_token:randomUUID()});
+  await enviar('conta',cadastro,{},503);
+  assert.deepEqual(chamadas.map(c=>c.rota),[rotaCadastro,'/auth/v1/logout?scope=local']);
+  assert.equal(chamadas.at(-1).auth,'Bearer '+jwt);
+});
+
+test('F6-H07 · falhas do cadastro e do SMTP são genéricas e nenhuma delas abre a loja',async t=>{
+  const respostas={};
+  const {enviar,chamadas}=simular(t,{},respostas);
+  Object.assign(process.env,producao);
+  for(const [status,code,esperado] of [[422,'weak_password',422],[429,'over_email_send_rate_limit',429],[500,'unexpected_failure',503]]){
+    respostas.cadastro=()=>Response.json({code,msg:'conteudo interno '+terceiro},{status});
+    await enviar('conta',cadastro,{},esperado);
+  }
+  respostas.cadastro=()=>{throw new Error('conteudo interno '+terceiro)};
+  await enviar('conta',cadastro,{},503);
+  assert.deepEqual(chamadas.map(c=>c.rota),Array(4).fill(rotaCadastro));
+});
+
+test('F6-H07 · usuário confirmado sem vínculo não acessa a loja nem ganha cookie',async t=>{
+  const respostas={entrada:()=>Response.json({code:'PT403',message:'conteudo interno '+terceiro},{status:403})};
+  const {auth,enviar,chamadas,jwt}=simular(t,{},respostas);
+  Object.assign(process.env,producao);
+  auth.user.email=terceiro;
+  const {headers,problema}=await enviar('conta',{...login,email:cadastro.email},{},403);
+  assert.equal(headers.get('set-cookie'),null);
+  assert.equal(headers.get('x-conta-versao'),null);
+  assert.doesNotMatch(JSON.stringify(problema),/@example\.invalid|conteudo interno/);
+  assert.deepEqual(chamadas.map(c=>c.rota),['/auth/v1/token?grant_type=password','/rest/v1/rpc/rp_entrar_conta','/auth/v1/logout?scope=local']);
+  assert.deepEqual(chamadas[0].args,{email:terceiro,password:login.senha});
+  assert.equal(chamadas.at(-1).auth,'Bearer '+jwt);
+});
+
+test('F6-H07 · gestor fora da lista e vendedor sem vínculo de equipe na loja restrita são recusados',async t=>{
+  const restricoes={};
+  const {auth,enviar,chamadas}=simular(t,restricoes);
+  Object.assign(process.env,producao);
+  auth.user.email=terceiro;
+  for(const dados of [
+    {gestor:true,cadastroEquipe:true},{gestor:true,cadastroEquipe:false},{gestor:undefined,cadastroEquipe:true},
+    {gestor:false,cadastroEquipe:undefined},{gestor:false,cadastroEquipe:false},
+    {gestor:false,cadastroEquipe:true,producaoRestrita:false}
+  ]){
+    Object.assign(restricoes,dados);
+    const antes=chamadas.length;
+    const {headers,problema}=await enviar('conta',{...login,email:terceiro},{},403);
+    assert.equal(headers.get('set-cookie'),null);
+    assert.equal(headers.get('x-conta-versao'),null);
+    assert.doesNotMatch(JSON.stringify(problema),/@example\.invalid/);
+    assert.ok(chamadas.slice(antes).some(c=>c.rota==='/rest/v1/rpc/rp_conta'));
+    assert.equal(chamadas.at(-1).rota,'/auth/v1/logout?scope=local');
+  }
+});
+
+test('F6-H07 · vendedor confirmado entra na equipe e perde acesso se o vínculo deixar de ser válido',async t=>{
+  const restricoes={gestor:false,cadastroEquipe:true};
+  const {auth,entrar,enviar,chamadas}=simular(t,restricoes);
+  Object.assign(process.env,producao);
+  auth.user.email=terceiro;
+  const sessao=await entrar(cadastro.email);
+  assert.equal(chamadas[0].args.email,terceiro);
+  const {data}=await enviar('conta',{acao:'painel'},sessao);
+  assert.equal(data.painel.gestor,false);
+  assert.equal(data.painel.cadastroEquipe,true);
+  const estoque=await enviar('estoque',listar,sessao);
+  assert.equal(estoque.data.gestor,false);
+  assert.equal(chamadas.at(-1).auth,'Bearer '+auth.access_token);
+  const antes=chamadas.length;
+  await enviar('conta',convite,sessao,403);
+  await enviar('conta',{acao:'cancelarConvite',loja:'1',id:randomUUID()},sessao,403);
+  await enviar('conta',cadastro,sessao,403);
+  assert.equal(chamadas.length,antes);
+  restricoes.cadastroEquipe=false;
+  await enviar('conta',{acao:'painel'},sessao,401);
+  await enviar('estoque',listar,sessao,401);
+  restricoes.cadastroEquipe=true;
+  restricoes.gestor=true;
+  await enviar('conta',{acao:'painel'},sessao,401);
+  await enviar('estoque',listar,sessao,401);
+  assert.ok(chamadas.slice(antes).every(c=>!c.rota.endsWith('rp_estoque')));
+});
+
+test('F6-H07 · cadastrar custo continua exigindo sessão e usa somente a RPC financeira',async t=>{
+  const {entrar,enviar,chamadas}=simular(t);
+  Object.assign(process.env,producao);
+  const custo={chave:randomUUID(),descricao:'Teste de rotina',categoria:'sistemas',valor:'10,00',
+    competencia:'2026-12',vencimento:'2026-12-20'};
+  await enviar('custos',custo,{},401);
+  assert.equal(chamadas.length,0);
+  const sessao=await entrar();
+  const {data}=await enviar('custos',custo,sessao,201);
+  assert.deepEqual(data,{...custo,valor:1000,veiculo:''});
+  assert.equal(chamadas.at(-1).rota,'/rest/v1/rpc/rp_custos_conta');
+  assert.deepEqual(chamadas.at(-1).args,{p_loja:'1',p_acao:'cadastrar',p_dados:data});
+  assert.ok(chamadas.every(c=>c.rota!==rotaCadastro));
+});
+
+test('F6-H07 · gestor encaminha convite de vendedor e cancela pendência no escopo da loja',async t=>{
+  const {entrar,enviar,chamadas,jwt}=simular(t,{cadastroEquipe:true});
+  Object.assign(process.env,producao);
+  const sessao=await entrar();
+  for(const corpo of [convite,{acao:'cancelarConvite',loja:'1',id:randomUUID()}]){
+    const {acao,...p_dados}=corpo;
+    const antes=chamadas.length;
+    await enviar('conta',corpo,{},401);
+    await enviar('conta',corpo,{...sessao,'x-conta-versao':undefined},401);
+    assert.equal(chamadas.length,antes);
+    await enviar('conta',corpo,sessao);
+    assert.equal(chamadas.at(-1).rota,'/rest/v1/rpc/rp_conta');
+    assert.deepEqual(chamadas.at(-1).args,{p_acao:acao,p_dados});
+    assert.equal(chamadas.at(-1).auth,'Bearer '+jwt);
+  }
 });

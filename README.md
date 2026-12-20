@@ -128,23 +128,30 @@ Use a raiz do repositório como **Root Directory**. O comando `npm run build` co
 
 Sem configuração, a página pública fica em **Acesso restrito**. O deploy não cria usuários. O piloto e as contas de demonstração são exclusivos do ambiente local.
 
-### Produção restrita a dois gestores
+### Produção com dois gestores e equipe por convite
 
 Configure apenas um projeto na Vercel. Em **Production**, habilite as variáveis de sistema e defina as cinco variáveis abaixo no servidor.
 
 | Variável | Valor |
 |---|---|
 | `RP_AMBIENTE` | `producao` |
-| `RP_ACESSOS` | Dois e-mails individuais distintos, separados por vírgula |
+| `RP_ACESSOS` | Os e-mails dos dois gestores, separados por vírgula |
 | `SUPABASE_URL` | URL HTTPS do projeto dedicado |
 | `SUPABASE_PUBLISHABLE_KEY` | Chave publicável desse projeto |
 | `RP_SESSAO_CHAVE` | 32 bytes aleatórios em 64 caracteres hexadecimais, mantidos em segredo |
 
 Use o domínio estável definido por `VERCEL_PROJECT_PRODUCTION_URL`. Se houver domínio próprio verificado, use `RP_ORIGEM` com a origem HTTPS exata, sem caminho nem barra final. Deixe `RP_DEMO` e `RP_SIMULAR_PUSH` ausentes. Faça novo deploy após salvar. A alteração da lista de acesso invalida os cookies anteriores no novo deploy.
 
-Aplique as migrações em ordem. Mantenha `app_private` e `conferencia` fora da API de dados. Ative `producao_restrita` na revenda dedicada antes de cadastrar os vínculos. Confirme os dois e-mails no Auth. Associe os UUIDs aos usuários ativos, à equipe de perfil Revenda e aos vínculos ativos com `gerencia_custos` e `acesso_producao` 1 e 2 na mesma transação. Para retirar um acesso, remova sua posição no banco. Isso revoga as sessões da unidade. Atualize a lista do servidor quando houver substituição.
+Aplique as migrações em ordem. Mantenha `app_private` e `conferencia` fora da API de dados. Na revenda dedicada, habilite `producao_restrita` e `cadastro_equipe`, reserve as posições 1 e 2 em `app_private.gestores_iniciais` com os dois e-mails de gestão normalizados e defina a cota de vendedores da unidade. Não inclua os dados reais na migração. Para revogar o acesso de um gestor, retire a posição em `usuario_revenda` e atualize a lista de gestão do servidor. A retirada invalida as sessões.
 
-O painel usa dados reais. O estoque e as avaliações usam identificação manual. O CRM recebe cadastros e planilhas manuais. Anúncios permitem salvar rascunhos. Convites, consultas pagas, publicação em portais e demais simulações externas ficam bloqueados. O agendador do piloto local não roda na Vercel.
+Em **Supabase Auth**, habilite o cadastro por e-mail com confirmação obrigatória. Configure o [SMTP da loja](https://supabase.com/docs/guides/auth/auth-smtp) e a [URL de retorno](https://supabase.com/docs/guides/auth/redirect-urls) com a raiz HTTPS do domínio definitivo. Use o modelo de confirmação com o link do Supabase. Contas sem comprovante de envio da confirmação ficam sem acesso.
+
+1. Em **Criar conta**, informe o e-mail autorizado e defina a senha. Confirme o e-mail e entre no painel. A primeira entrada vincula o usuário à reserva correspondente.
+2. Em **Equipe → Convidar vendedor**, um gestor autoriza um e-mail e compartilha o endereço do painel. O convite fica pendente e ocupa uma vaga. Nenhuma mensagem é enviada nessa etapa.
+3. O vendedor cria a própria senha, confirma o e-mail e entra. Se já tiver cadastro confirmado, pode entrar diretamente. O perfil inicial só concede acesso de vendedor. O gestor controla permissões, pode cancelar convites pendentes ou suspender acessos ativos. Vendedores não precisam de mudanças na Vercel.
+4. Cadastrar uma identidade por si só não dá acesso a nenhuma loja. A API valida a sessão, a autorização individual e o e-mail atual do Auth.
+
+O painel usa dados reais. O estoque e as avaliações usam identificação manual. O CRM recebe cadastros e planilhas manuais. Anúncios permitem salvar rascunhos. Consultas pagas, publicação em portais e demais simulações externas ficam bloqueados. O agendador do piloto local não roda na Vercel.
 
 Teste o build em loopback com `npx playwright test --config=playwright.producao.config.ts`. No domínio publicado, confira os dois acessos individuais, encerramento e revogação. Preserve os dados do piloto apenas no ambiente local.
 

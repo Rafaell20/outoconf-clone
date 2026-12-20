@@ -18,6 +18,7 @@ export type Painel = {
   veiculo?: Veiculo;
   permissoes: string[];
   equipe?: Membro[];
+  cadastroEquipe?: boolean;
   cota?: number;
   horarios?: Horario[];
   alertas: { id: string; texto: string; lido: boolean }[];

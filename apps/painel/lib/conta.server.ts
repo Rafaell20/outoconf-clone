@@ -8,7 +8,7 @@ export type Identidade=((dados:Record<string,unknown>,token?:string,contexto?:Co
   online?:SessaoOnline;
 };
 export const versao=(v:string)=>createHash('sha256').update(v).digest('hex');
-const publicas=new Set(['entrar','google','confirmar','recuperar','redefinir']);
+const publicas=new Set(['entrar','cadastrar','google','confirmar','recuperar','redefinir']);
 const mensagens:Record<number,string>={
   401:'Sua sessão terminou. Entre novamente.',403:'Você não tem permissão para esta ação.',
   404:'Registro indisponível nesta loja.',409:'Confira o limite de vendedores e os convites já cadastrados.',
@@ -58,6 +58,7 @@ export async function atenderConta(req:Request,executar:Identidade,remota=false)
   const d=await lerJson(req);
   if(d instanceof Response)return d;
   const acao=typeof d.acao==='string'?d.acao:'';
+  if(acao==='cadastrar'&&!executar.online)return problema(403,'acesso_negado',mensagens[403]);
   const nome=remota?'rp_conta_remota':'rp_piloto';
   const escopo=remota?'/api/conta':'/api';
   const token=executar.online ? executar.online.token : tokenDaConta(req,nome);
@@ -87,7 +88,10 @@ export async function atenderConta(req:Request,executar:Identidade,remota=false)
       const msg=r.status===401&&publicas.has(acao)?
         acao==='entrar'?'E-mail ou senha incorretos.':'Código ou link inválido ou vencido.':
         r.status===403&&acao==='todas'?'Confirme a senha atual.':mensagens[r.status];
-      return problema(msg?r.status:503,'conta_'+(msg?r.status:503),msg||mensagens[503]);
+      const falha=problema(msg?r.status:503,'conta_'+(msg?r.status:503),msg||mensagens[503]);
+      if(executar.online&&token&&acao==='painel'&&r.status===401)
+        falha.headers.set('Set-Cookie',cookiePara(null));
+      return falha;
     }
     const cookie=r.token===undefined?undefined:cookiePara(r.token);
     const result=resposta(r.data,200,cookie);

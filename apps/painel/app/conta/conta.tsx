@@ -22,10 +22,17 @@ const Patio=dynamic(()=>import('../estoque/estoque'),{ssr:false,loading:()=> <p 
 const Pessoas=dynamic(()=>import('../pessoas/pessoas'),{ssr:false,loading:()=> <p role="status">Abrindo cadastros…</p>});
 
 type Sessao={id:string;loja:string;atual:boolean;inicio:string;nome?:string;ip?:string;dispositivo?:string;ultima_atividade?:string};
-type Etapa='entrar'|'google'|'confirmar'|'recuperar'|'enviado'|'redefinir';
+type Etapa='entrar'|'cadastrar'|'google'|'confirmar'|'recuperar'|'enviado'|'redefinir';
 type Retorno={painel?:Painel;sessoes?:Sessao[];encerrada?:boolean;desafio?:string;codigo?:string;link?:string};
-const titulos={entrar:'Entrar na conta',google:'Conta Google de teste',confirmar:'Verificação em duas etapas',
+const titulos={entrar:'Entrar na conta',cadastrar:'Criar conta',google:'Conta Google de teste',confirmar:'Verificação em duas etapas',
   recuperar:'Recuperar senha',enviado:'Confira seu e-mail',redefinir:'Escolha uma nova senha'};
+
+function erroCadastro(status:number){
+  if(status===429)return 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.';
+  if(status===503)return 'Cadastro indisponível no momento. Tente novamente mais tarde.';
+  if(status===422||status===403)return 'Confira o e-mail autorizado pela loja e os requisitos da senha. Se precisar, fale com o gestor.';
+  return 'Não foi possível concluir o cadastro. Confira sua conexão e tente novamente.';
+}
 
 type OpcoesConta={remoto:boolean;financeiro?:boolean;simularPush?:boolean;online?:boolean};
 export default function Conta({producao=false,...opcoes}:OpcoesConta&{producao?:boolean}){
@@ -36,12 +43,23 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
   const ambiente=producao?'Produção':'Homologação · Dados fictícios';
   const menu=!remoto||online;
   const [endereco,irPara]=useState('');
-  useEffect(()=>{
-    const mudar=()=>{irPara(window.location.hash.slice(1));window.scrollTo(0,0)};
+  const retorno=useRef<'confirmacao'|'erro'|null>(null);
+  useLayoutEffect(()=>{
+    const mudar=(evento?:HashChangeEvent)=>{
+      if(producao&&(window.location.hash.startsWith('#access_token=')||window.location.hash.startsWith('#error='))){
+        retorno.current=window.location.hash.startsWith('#error=')?'erro':'confirmacao';
+        window.history.replaceState(null,'',window.location.pathname);
+        if(evento&&!versao.current&&!trava.current){
+          navegar('entrar');
+          orientarRetorno();
+        }
+      }
+      irPara(window.location.hash.slice(1));window.scrollTo(0,0);
+    };
     mudar();
     window.addEventListener('hashchange',mudar);
     return ()=>window.removeEventListener('hashchange',mudar);
-  },[]);
+  },[producao]);
   const [painel,atualizar]=useState<Painel|null>(null);
   const [sessoes,listar]=useState<Sessao[]|null>(null);
   const [ocupado,ocupar]=useState(true);
@@ -65,6 +83,11 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
   function limpar(){
     versao.current='';atualizar(null);listar(null);navegar('entrar');
   }
+  function orientarRetorno(){
+    if(retorno.current==='confirmacao')informar('Entre com o e-mail autorizado e a senha que você criou.');
+    else if(retorno.current==='erro')avisar('O link pode estar inválido ou expirado. Confira o e-mail mais recente ou fale com o gestor da loja.');
+    retorno.current=null;
+  }
   async function executar(acao:string,dados:Record<string,unknown>={},silencioso=false){
     if(trava.current)return false;
     const seq=++contador.current;
@@ -82,8 +105,18 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
       const r=await fetch('/api/conta',{method:'POST',cache:'no-store',headers,
         body:JSON.stringify({...dados,acao,loja:acao==='painel'?undefined:painel?.loja}),
         signal:AbortSignal.timeout(15000)});
-      const json=await r.json();
+      const json=acao==='cadastrar'&&!r.ok?null:await r.json();
       if(seq!==contador.current)return false;
+      if(acao==='cadastrar'){
+        const resultado=json?.data?.cadastro;
+        if(!r.ok||resultado!=='confirmar'){
+          avisar(erroCadastro(r.status));
+          return false;
+        }
+        navegar('entrar');
+        informar('Verifique seu e-mail, confirme o cadastro e volte para entrar. O acesso depende da autorização da loja.');
+        return true;
+      }
       const ativa=r.headers.get('x-rp-build');
       if(ativa&&build.current&&build.current!==ativa){
         if(!versao.current||r.status===401){window.location.reload();return false}
@@ -92,7 +125,8 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
       if(!r.ok){
         if(r.status===401&&(versao.current||acao==='painel')){
           limpar();
-          if(!silencioso||pronto)avisar('Sessão encerrada. Entre novamente.');
+          if(retorno.current)orientarRetorno();
+          else if(!silencioso||pronto)avisar('Sessão encerrada. Entre novamente.');
         }else{
           if(acao==='painel'&&[403,404].includes(r.status))limpar();
           if(acao==='exportar'&&r.status===403){
@@ -107,6 +141,7 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
       const data:Retorno=json.data;
       if(data.encerrada)limpar();
       if(data.painel){
+        retorno.current=null;
         versao.current=r.headers.get('x-conta-versao')||'';
         atualizar(data.painel);
         if(!silencioso){listar(null);navegar('entrar')}
@@ -274,9 +309,23 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
           </>:<form key={etapa} method="post" onSubmit={e=>{
             e.preventDefault();
             const campos=Object.fromEntries(new FormData(e.currentTarget));
+            if(etapa==='cadastrar'){
+              const senha=String(campos.senha);
+              if(Array.from(senha).length<8)return avisar('Use pelo menos 8 caracteres na senha.');
+              if(new TextEncoder().encode(senha).length>72)return avisar('Use uma senha de até 72 bytes. Acentos e emojis podem ocupar mais de um byte.');
+              if(senha!==campos.confirmacao)return avisar('As senhas não coincidem. Confira a confirmação.');
+              void executar('cadastrar',{email:String(campos.email).trim(),senha});
+              return;
+            }
             void executar(etapa,{...campos,desafio:passo.desafio,link:passo.link});
           }}>
-            {(etapa==='entrar'||etapa==='recuperar')&&<label>E-mail<input name="email" type="email" maxLength={254} autoComplete="username" required/></label>}
+            {etapa==='cadastrar'&&<p>Use o e-mail autorizado pelo gestor da loja. Se ainda não recebeu autorização, fale com ele antes de criar a conta.</p>}
+            {(etapa==='entrar'||etapa==='recuperar'||etapa==='cadastrar')&&<label>E-mail<input name="email" type="email" maxLength={254} autoComplete="username" required/></label>}
+            {etapa==='cadastrar'&&<>
+              <label>Senha<input name="senha" type="password" autoComplete="new-password" aria-describedby="ca-requisitos" required/></label>
+              <small id="ca-requisitos">Use pelo menos 8 caracteres e até 72 bytes. Acentos e emojis podem ocupar mais de um byte.</small>
+              <label>Confirmar senha<input name="confirmacao" type="password" autoComplete="new-password" required/></label>
+            </>}
             {etapa==='entrar'&&<>
               <div className="ca-senha"><label htmlFor="ca-senha">Senha</label>
                 <input id="ca-senha" name="senha" type={entrada?'text':'password'} autoComplete="current-password" maxLength={512} required/>
@@ -294,8 +343,9 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
               <label>Código de verificação<input name="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required/></label>
             </>}
             <button className="primario" disabled={ocupado}>
-              {etapa==='entrar'?'Entrar':etapa==='confirmar'?'Confirmar código':etapa==='recuperar'?'Enviar link':'Salvar senha'} <Icone nome="seta"/>
+              {etapa==='entrar'?'Entrar':etapa==='cadastrar'?'Criar conta':etapa==='confirmar'?'Confirmar código':etapa==='recuperar'?'Enviar link':'Salvar senha'} <Icone nome="seta"/>
             </button>
+            {producao&&etapa==='entrar'&&<button type="button" disabled={ocupado} onClick={()=>navegar('cadastrar')}>Criar conta</button>}
             {!remoto&&etapa==='entrar'&&<>
               <button type="button" disabled={ocupado} onClick={()=>navegar('google')}>Entrar com Google</button>
               <details className="contas"><summary>Preencher com uma conta de teste</summary>
@@ -310,7 +360,7 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
             </>}
           </form>}
           {etapa!=='entrar'&&<button type="button" disabled={ocupado} onClick={()=>navegar('entrar')}>{etapa==='google'?'Cancelar':'Voltar ao login'}</button>}
-          <small>{producao?'Entre com a sua conta autorizada e vinculada à loja.':online?'Use sua conta vinculada à loja. Cadastre somente dados fictícios durante os testes.':remoto?'Supabase de produção. Entre com uma conta autorizada e vinculada à loja.':'Ambiente local. Use apenas contas fictícias. Nenhuma mensagem será enviada.'}</small>
+          {etapa!=='cadastrar'&&<small>{producao?'Entre com a sua conta autorizada e vinculada à loja.':online?'Use sua conta vinculada à loja. Cadastre somente dados fictícios durante os testes.':remoto?'Supabase de produção. Entre com uma conta autorizada e vinculada à loja.':'Ambiente local. Use apenas contas fictícias. Nenhuma mensagem será enviada.'}</small>}
         </section>
       </main>}
   </>;
