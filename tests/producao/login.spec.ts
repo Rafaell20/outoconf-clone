@@ -86,6 +86,31 @@ test('F6-H07 · cadastro autorizado sem login automático em '+inicio,async({pag
   expect(await page.context().cookies()).toEqual([]);
 });
 
+test('F6-H08 · a entrada distingue confirmação pendente de credenciais inválidas',async({page})=>{
+  const inesperadas:string[]=[];
+  const aviso='Confirme seu e-mail pelo link recebido e tente entrar novamente.';
+  let entradas=0;
+  await simularAPI(page,inesperadas,async route=>{
+    const req=route.request();
+    const acao=req.postDataJSON()?.acao;
+    if(req.url()!==origem+'/api/conta'||!['painel','entrar'].includes(acao))inesperadas.push('Ação inesperada');
+    if(acao==='painel')return route.fulfill({status:401,json:{}});
+    entradas++;
+    if(entradas===1)return route.fulfill({status:403,json:{code:'conta_email_nao_confirmado',detail:aviso}});
+    return route.fulfill({status:401,json:{code:'conta_401',detail:'E-mail ou senha incorretos.'}});
+  });
+  await page.goto('/');
+  await page.getByLabel('E-mail',{exact:true}).fill('conta@example.invalid');
+  await page.getByLabel('Senha',{exact:true}).fill('teste-local');
+  const alerta=page.locator('main').getByRole('alert');
+  await botao(page,'Entrar').click();
+  await expect(alerta).toHaveText(aviso);
+  await botao(page,'Entrar').click();
+  await expect(alerta).toHaveText('E-mail ou senha incorretos.');
+  expect(await page.context().cookies()).toEqual([]);
+  expect(inesperadas).toEqual([]);
+});
+
 test('F6-H07 · retorno da confirmação remove os fragmentos e orienta o login',async({page})=>{
   const inesperadas:string[]=[];
   await simularAPI(page,inesperadas,async route=>{
@@ -103,6 +128,12 @@ test('F6-H07 · retorno da confirmação remove os fragmentos e orienta o login'
     await expect(page.locator('body')).not.toContainText('marcador-local');
     expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage,history.state]))).not.toContain('marcador-local');
   }
+  await page.evaluate(()=>{window.location.hash='type=signup&refresh_token=marcador-local&access_token=marcador-local'});
+  await expect(page).toHaveURL(origem+'/');
+  await expect(page.getByRole('status')).toContainText(/entre com/i);
+  await page.evaluate(()=>{window.location.hash='type=signup&error_code=marcador-local'});
+  await expect(page).toHaveURL(origem+'/');
+  await expect(page.locator('main').getByRole('alert')).toContainText(/inválido|expirado/i);
   await page.evaluate(()=>{window.location.hash='access_token=marcador-local'});
   await expect(page).toHaveURL(origem+'/');
   await expect(page.getByRole('status')).toContainText(/entre com/i);

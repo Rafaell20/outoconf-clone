@@ -2,6 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { centavos, dataValida, validar } from './custos.ts';
 import { lerJson, problema, protegerOrigem, resposta } from './http.ts';
 
+export class EmailNaoConfirmado extends Error {}
+
 type Config = { url:string; chave:string; piloto:boolean; producao?:boolean; origem?:string; acessos?:readonly string[] };
 type Operacao = 'rp_abrir_sessao'|'rp_sair'|'rp_custos'|'rp_cadastrar_custo'|'rp_pagar_custo'
   |'rp_anuncios'|'rp_crm'|'rp_estoque'|'rp_financeiro_veiculo'|'rp_preparacao'|'rp_custos_conta'|'rp_pessoas'
@@ -80,6 +82,8 @@ export function supabase({url,chave,producao,acessos,origem}:Config,porRequisica
         if(['weak_password','email_address_invalid','validation_failed'].includes(body?.code))throw falha(422);
         throw falha(503);
       }
+      if(producao&&porRequisicao&&!token&&path==='/auth/v1/token?grant_type=password'&&
+         r.status===400&&body?.code==='email_not_confirmed')throw new EmailNaoConfirmado();
       if (!token && [400,401,422].includes(r.status))
         throw problema(401,'credenciais','E-mail ou senha incorretos.');
       if (r.status===401) throw falha(401);

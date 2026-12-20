@@ -46,8 +46,10 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
   const retorno=useRef<'confirmacao'|'erro'|null>(null);
   useLayoutEffect(()=>{
     const mudar=(evento?:HashChangeEvent)=>{
-      if(producao&&(window.location.hash.startsWith('#access_token=')||window.location.hash.startsWith('#error='))){
-        retorno.current=window.location.hash.startsWith('#error=')?'erro':'confirmacao';
+      const fragmento=window.location.hash;
+      const erroAuth=/(?:#|&)error(?:_code)?=/.test(fragmento);
+      if(producao&&(erroAuth||/(?:#|&)(?:access_token|refresh_token)=/.test(fragmento))){
+        retorno.current=erroAuth?'erro':'confirmacao';
         window.history.replaceState(null,'',window.location.pathname);
         if(evento&&!versao.current&&!trava.current){
           navegar('entrar');
