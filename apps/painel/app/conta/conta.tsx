@@ -3,18 +3,20 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import dynamic from 'next/dynamic';
 import type {PedirEstoque,PedirFinanceiro} from '../../lib/estoque';
+import type {PedirNegociacoes,InicioNegociacao} from '../../lib/negociacoes';
 import type {PedirAnuncios} from '../../lib/anuncios';
 import type {PedirCRM} from '../../lib/crm';
 import type {PedirPreparacao} from '../../lib/preparacao';
 import type {PainelPessoas} from '../../lib/pessoas';
 import {Icone,PerfilVeiculo} from '../icones';
 import Financeiro from '../painel';
-import { Navegacao,contaPaginas,type TelaConta } from '../navegacao';
+import { Navegacao,contaPaginas,podeAbrir,type TelaConta } from '../navegacao';
 import Catalogo from '../catalogo/catalogo';
 import ContaLoja from './loja';
 import type {Painel} from './tipos';
 import {Producao,useProducao} from '../producao';
 
+const Negociacoes=dynamic(()=>import('../negociacoes/negociacoes'),{ssr:false,loading:()=> <p role="status">Abrindo as negociações…</p>});
 const Anuncios=dynamic(()=>import('../anuncios/anuncios'),{ssr:false,loading:()=> <p role="status">Abrindo os anúncios…</p>});
 const CRM=dynamic(()=>import('../crm/crm'),{ssr:false,loading:()=> <p role="status">Abrindo o CRM…</p>});
 const Preparacao=dynamic(()=>import('../preparacao/preparacao'),{ssr:false,loading:()=> <p role="status">Abrindo a preparação…</p>});
@@ -42,6 +44,7 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
   const producao=useProducao();
   const ambiente=producao?'Produção':'Homologação · Dados fictícios';
   const menu=!remoto||online;
+  const [inicioNegociacao,iniciarNegociacao]=useState<InicioNegociacao>();
   const [endereco,irPara]=useState('');
   const retorno=useRef<'confirmacao'|'erro'|null>(null);
   useLayoutEffect(()=>{
@@ -56,6 +59,11 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
           orientarRetorno();
         }
       }
+      const origem=/^#negociacoes\?(ciclo|lead)=([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.exec(window.location.hash);
+      if(origem){
+        iniciarNegociacao({[origem[1].toLowerCase()]:origem[2]});
+        window.history.replaceState(window.history.state,'','#negociacoes');
+      }else iniciarNegociacao(undefined);
       irPara(window.location.hash.slice(1));window.scrollTo(0,0);
     };
     mudar();
@@ -145,6 +153,7 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
       if(data.painel){
         retorno.current=null;
         versao.current=r.headers.get('x-conta-versao')||'';
+        if(painel&&painel.loja!==data.painel.loja)iniciarNegociacao(undefined);
         atualizar(data.painel);
         if(!silencioso){listar(null);navegar('entrar')}
       }
@@ -191,7 +200,7 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
     };
   },[pronto]);
   const destino=contaPaginas.find(([id])=>id===endereco)?.[0];
-  const tela:TelaConta=destino&&(painel?.gestor||!['equipe','lojas','pessoas','preparacao','anuncios'].includes(destino))
+  const tela:TelaConta=destino&&podeAbrir(destino,painel?.gestor)
     ?destino:painel?.gestor?'equipe':'estoque';
   const lojaAtiva=painel?.loja;
   const contextoAtual=versao.current;
@@ -203,7 +212,7 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
     pedidos.current=controle;
     return ()=>controle.abort();
   },[lojaAtiva,contextoAtual,permissoesAtuais,painel?.gestor,tela,revisaoPatio]);
-  const pedirModulo=useCallback(async(modulo:'anuncios'|'crm'|'estoque'|'pessoas'|'preparacao',acao:string,dados:Record<string,unknown>={})=>{
+  const pedirModulo=useCallback(async(modulo:'negociacoes'|'anuncios'|'crm'|'estoque'|'pessoas'|'preparacao',acao:string,dados:Record<string,unknown>={})=>{
     if(!lojaAtiva||!contextoAtual)throw new Error('Entre novamente.');
     const controle=pedidos.current;
     if(!controle||controle.signal.aborted)throw new Error('Atualize o painel.');
@@ -222,6 +231,7 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
   const pedirPessoas=useCallback((acao:string,dados?:Record<string,unknown>):Promise<PainelPessoas>=>
     pedirModulo('pessoas',acao,dados),[pedirModulo]);
   const pedirEstoque=useCallback<PedirEstoque>((acao,dados)=>pedirModulo('estoque',acao,dados),[pedirModulo]);
+  const pedirNegociacoes=useCallback<PedirNegociacoes>((acao,dados)=>pedirModulo('negociacoes',acao,dados),[pedirModulo]);
   const pedirAnuncios=useCallback<PedirAnuncios>((acao,dados)=>pedirModulo('anuncios',acao,dados),[pedirModulo]);
   const pedirCRM=useCallback<PedirCRM>((acao,dados)=>pedirModulo('crm',acao,dados),[pedirModulo]);
   const pedirPreparacao=useCallback<PedirPreparacao>((acao,dados)=>pedirModulo('preparacao',acao,dados),[pedirModulo]);
@@ -268,9 +278,10 @@ function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:Opcoe
     return <Navegacao key={chave} marca={false} conta={conta} loja={painel.loja} tela={tela}
       permiteArquivo={!online} ambiente={online?ambiente:'Banco local de teste'} claro={claro} ocupado={ocupado} vencidos={0}
       alternar={alternar} sair={()=>void executar('sair')} navegar={()=>{}}
-      atualizar={()=>{if(tela==='anuncios'||tela==='crm'||tela==='estoque'||tela==='preparacao')recarregarPatio(r=>r+1);void executar(tela==='sessoes'?'sessoes':'painel')}}>
+      atualizar={()=>{if(tela==='negociacoes'||tela==='anuncios'||tela==='crm'||tela==='estoque'||tela==='preparacao')recarregarPatio(r=>r+1);void executar(tela==='sessoes'?'sessoes':'painel')}}>
       {feedback}
       {tela==='sessoes'?acessos??(!erro&&<p role="status">Consultando sessões…</p>):
+        tela==='negociacoes'?<Negociacoes pedir={pedirNegociacoes} inicio={inicioNegociacao} revisao={revisaoPatio}/>:
         tela==='anuncios'?<Anuncios key={lojaAtiva+'-'+revisaoPatio} pedir={pedirAnuncios} estoque={pedirEstoque}/>:
         tela==='crm'?<CRM key={lojaAtiva+'-'+revisaoPatio} pedir={pedirCRM}/>:
         tela==='preparacao'?<Preparacao key={revisaoPatio} pedir={pedirPreparacao} anuncios={pedirAnuncios}/>:

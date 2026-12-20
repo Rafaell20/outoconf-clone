@@ -319,6 +319,15 @@ function Ficha({ fechar, abrir, mover, erro, aviso, ...props }: FichaProps) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const [modo, selecionar] = useState('');
   const [nota, escrever] = useState('');
+  const campoNota = useRef<HTMLTextAreaElement>(null);
+  const focarNota = useRef(false);
+  useEffect(() => {
+    if (!ocupado && focarNota.current) {
+      focarNota.current = false;
+      if (document.activeElement === document.body || document.activeElement === dialogo.current)
+        campoNota.current?.focus({ preventScroll: true });
+    }
+  }, [ocupado, l.versao]);
   const [copiado, informar] = useState('');
   const outros = p.leads.filter(x => l.outros.includes(x.id));
   const podeConsolidar = candidatos(l, outros).length > 0;
@@ -341,12 +350,21 @@ function Ficha({ fechar, abrir, mover, erro, aviso, ...props }: FichaProps) {
   }
   async function anotar(e: FormEvent) {
     e.preventDefault();
-    if (nota.trim() && await operar('nota', { ...destinatario(l), nota: nota.trim() })) escrever('');
+    if (nota.trim() && await operar('nota', { ...destinatario(l), nota: nota.trim() })) {
+      focarNota.current = true;
+      escrever('');
+    }
   }
-  return <dialog className="cr-ficha" aria-labelledby="cr-nome" ref={dialogo} onCancel={e => {
-    e.preventDefault();
+  function cancelarFicha() {
     if (!ocupado) { if (modo) selecionar(''); else fechar(); }
-  }}>
+  }
+  return <dialog className="cr-ficha" aria-labelledby="cr-nome" ref={dialogo}
+    onCancel={e => { e.preventDefault(); cancelarFicha(); }}
+    onKeyDown={e => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing || e.target instanceof HTMLSelectElement) return;
+      e.preventDefault();
+      cancelarFicha();
+    }}>
     <div className="cr-cabeca">
       <div><small>#{l.numero} · {l.quadro} · {l.status}</small><h2 id="cr-nome">{l.nome}</h2></div>
       <button type="button" disabled={ocupado} onClick={fechar} aria-label="Fechar ficha"><Icone nome="fechar" /></button>
@@ -376,6 +394,9 @@ function Ficha({ fechar, abrir, mover, erro, aviso, ...props }: FichaProps) {
           {['assumir', 'aceitar', 'iniciar'].filter(a => permite(l, a)).map(a =>
             <button key={a} className="primario" type="button" disabled={ocupado}
               onClick={() => operar(a, destinatario(l))}>{titulos[a]}</button>)}
+          {p.gestor && !l.negociacao && ['Em atendimento', 'Proposta', 'Recontato', 'Visita'].includes(l.status) &&
+            <button type="button" className="primario" disabled={ocupado}
+              onClick={() => { window.location.hash = 'negociacoes?lead=' + l.id; }}>Iniciar negociação</button>}
           {proximas.length > 0 && l.status !== 'Pendente' && <select aria-label="Alterar status" value={l.status}
             disabled={ocupado} onChange={e => void mover(l, e.target.value)}>
             <option>{l.status}</option>
@@ -393,7 +414,7 @@ function Ficha({ fechar, abrir, mover, erro, aviso, ...props }: FichaProps) {
         <h3>Observações</h3>
         {l.notas.length ? l.notas.map((n, i) => <p key={i}>{n}</p>) : <small>Nenhuma observação.</small>}
         {permite(l, 'nota') && <form onSubmit={anotar} className="cr-anotar">
-          <label>Nova observação<textarea rows={2} maxLength={1000} value={nota} disabled={ocupado}
+          <label>Nova observação<textarea ref={campoNota} rows={2} maxLength={1000} value={nota} disabled={ocupado}
             onChange={e => escrever(e.target.value)} /></label>
           <button disabled={ocupado || !nota.trim()}>Salvar observação</button>
         </form>}

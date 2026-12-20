@@ -46,6 +46,8 @@ test('F5-H02 · RP-056 e QA-CRM-03 · filtros, ficha e movimento por teclado com
   await botao(page, 'Salvar observação').click();
   await expect(ficha.getByText('Retorno combinado para amanhã', { exact: true })).toBeVisible();
   await expect.poll(() => ficha.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(ficha.getByRole('textbox', { name: 'Nova observação' })).toBeFocused();
+  await expect(botao(page, 'Fechar ficha')).toBeEnabled();
   await page.keyboard.press('Escape');
   // A ficha é modal. A lista só pode receber foco quando o navegador terminar de fechá-la.
   await expect(ficha).toBeHidden();

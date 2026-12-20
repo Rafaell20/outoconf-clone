@@ -9,10 +9,13 @@ const paginas = [
   ['conferencia','Conferência','arquivo'],
 ] as const;
 export const contaPaginas=[
-  ['crm','CRM','pessoas'],['estoque','Estoque','estoque'],['preparacao','Preparação','preparacao'],['anuncios','Anúncios','anuncios'],['catalogo','Catálogo','busca'],['pessoas','Pessoas','pessoas'],['equipe','Equipe','equipe'],
+  ['crm','CRM','pessoas'],['negociacoes','Negociações','negociacoes'],['estoque','Estoque','estoque'],['preparacao','Preparação','preparacao'],['anuncios','Anúncios','anuncios'],['catalogo','Catálogo','busca'],['pessoas','Pessoas','pessoas'],['equipe','Equipe','equipe'],
   ['lojas','Lojas','loja'],['alertas','Alertas','sino'],['sessoes','Sessões','sessoes']
 ] as const;
 export type TelaConta=typeof contaPaginas[number][0];
+export function podeAbrir(tela:TelaConta,gestor=false){
+  return gestor||!['equipe','lojas','pessoas','preparacao','anuncios','negociacoes'].includes(tela);
+}
 export type Tela=typeof paginas[number][0];
 
 export function telaAtual(inicio:Tela, permiteArquivo:boolean):Tela {
@@ -78,7 +81,7 @@ export function Navegacao({marca,loja,conta,ambiente,tela,permiteArquivo,claro,o
           </a>)}</>}
         {conta&&<>
           <p>Minha loja</p>
-          {contaPaginas.filter(([id])=>conta.painel.gestor||!['equipe','lojas','pessoas','preparacao','anuncios'].includes(id)).map(([id,nome,icone])=>
+          {contaPaginas.filter(([id])=>podeAbrir(id,conta.painel.gestor)).map(([id,nome,icone])=>
             <a key={id} href={'/conta#'+id} aria-label={nome} title={nome} aria-current={tela===id?'page':undefined}
               onClick={()=>lateral.current?.close()}>
               <Icone nome={icone}/><span>{nome}</span>
