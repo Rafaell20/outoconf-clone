@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { centavos, dataValida, validar } from './custos.ts';
 import { lerJson, problema, protegerOrigem, resposta } from './http.ts';
 
-type Config = { url:string; chave:string; piloto:boolean };
+type Config = { url:string; chave:string; piloto:boolean; producao?:boolean; acessos?:readonly string[] };
 type Operacao = 'rp_abrir_sessao'|'rp_sair'|'rp_custos'|'rp_cadastrar_custo'|'rp_pagar_custo'
   |'rp_anuncios'|'rp_crm'|'rp_estoque'|'rp_financeiro_veiculo'|'rp_preparacao'|'rp_custos_conta'|'rp_pessoas'
   |'rp_entrar_conta'|'rp_conta'|'rp_sessoes'|'rp_revogar';
@@ -62,7 +62,7 @@ function credencial(sessoes:Map<string,Credencial>,id:string,destino:string) {
 }
 
 // Auth e PostgREST só recebem a chave publicável e o token do próprio usuário.
-export function supabase({url,chave}:Config,porRequisicao?:Map<string,Credencial>):Banco {
+export function supabase({url,chave,producao,acessos}:Config,porRequisicao?:Map<string,Credencial>):Banco {
   const sessoes=porRequisicao??locais;
   async function post(path:string, dados:unknown, token?:string) {
     const headers = new Headers({apikey:chave,'content-type':'application/json'});
@@ -93,13 +93,18 @@ export function supabase({url,chave}:Config,porRequisicao?:Map<string,Credencial
   return {
     validarSessao(token){credencial(sessoes,token,url)},
     async entrar(email,senha) {
+      if(producao){
+        email=email.trim().toLowerCase();
+        if(!porRequisicao||!acessos?.includes(email))throw falha(403);
+      }
       for (const [id,s] of sessoes) if (s.expira<=Date.now()) sessoes.delete(id);
       if (sessoes.size>=100) throw falha(429);
       const sessao = await post('/auth/v1/token?grant_type=password',{email,password:senha});
       const jwt = sessao?.access_token;
       if (typeof jwt!=='string' || !/^[\w.-]+$/.test(jwt) ||
           !Number.isInteger(sessao.expires_in) || sessao.expires_in<1) throw falha(503);
-      if(porRequisicao&&(typeof sessao.user?.email_confirmed_at!=='string'||
+      const divergente=producao&&(typeof sessao.user?.email!=='string'||sessao.user.email.trim().toLowerCase()!==email);
+      if(porRequisicao&&(divergente||typeof sessao.user?.email_confirmed_at!=='string'||
           !Number.isFinite(Date.parse(sessao.user.email_confirmed_at))||jwt.length>2600)){
         await post('/auth/v1/logout?scope=local',{},jwt).catch(()=>{});
         throw falha(jwt.length>2600?503:403);

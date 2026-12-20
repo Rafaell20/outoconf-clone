@@ -4,6 +4,8 @@ import { comparacao, dataBR, deslocarMes, nomeMes, pendencias, visaoMensal } fro
 import { Icone, PerfilVeiculo } from './icones';
 
 type Acoes = {acoesExtras?:(item:Custo)=>React.ReactNode; itens:Custo[]; dia:string; ocupado:boolean; mostrar:(item:Custo|null)=>void};
+import {useProducao} from './producao';
+
 type VisaoProps = Acoes & {
   mes:string; mudarMes:(mes:string)=>void;
   detalhar:(mes:string,situacao?:string,categoria?:Categoria)=>void;
@@ -12,6 +14,7 @@ type VisaoProps = Acoes & {
 function quantidade(n:number) {return n===1?'1 lançamento':n+' lançamentos'}
 
 export function Visao({itens,dia,ocupado,mes,mudarMes,mostrar,detalhar}:VisaoProps){
+  const producao=useProducao();
   const v=visaoMensal(itens,mes,dia);
   const comparativo=comparacao(v.integral,v.serie[4].valor);
   const maior=Math.max(...v.serie.map(x=>x.valor));
@@ -90,7 +93,7 @@ export function Visao({itens,dia,ocupado,mes,mudarMes,mostrar,detalhar}:VisaoPro
           agenda.map(({item,prazo})=><LinhaPrazo key={item.id} item={item} prazo={prazo} pagar={()=>mostrar(item)} ocupado={ocupado}/>)}
       </section>
     </>}
-    <p className="nota">O total em aberto inclui os vencidos. Os pagamentos de teste não movimentam dinheiro.</p>
+    <p className="nota">O total em aberto inclui os vencidos. {producao?'Registrar pagamentos não movimenta dinheiro.':'Os pagamentos de teste não movimentam dinheiro.'}</p>
   </>;
 }
 

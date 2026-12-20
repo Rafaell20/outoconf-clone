@@ -8,6 +8,7 @@ import {lerValor} from '../../lib/financeiro-veiculo';
 import {Dinheiro} from '../estoque/valores';
 import {Icone} from '../icones';
 import './editor.css';
+import {useProducao} from '../producao';
 
 const variaveis=['marca','modelo','versao','ano','km','opcionais','garantia','loja','telefone'];
 const acessorios=[
@@ -369,6 +370,7 @@ function Cabide({loja,v,km,valor}:{loja:string;v:Veiculo;km:number;valor:number}
 }
 
 function Formulario(props:PropsEditor&{aba:number;trocar:(i:number)=>void}){
+  const producao=useProducao();
   const {veiculo:v,painel:p,operar,ocupado,estoque,aba,trocar}=props;
   const [ed,editar]=useState<Edicao>(v.edicao);
   const [precos,cotar]=useState<Record<string,string>>(()=>({
@@ -466,9 +468,10 @@ function Formulario(props:PropsEditor&{aba:number;trocar:(i:number)=>void}){
         </>}
         {i===5&&<>
           <div className="ae-linha"><h3>Regras por conta</h3><small>Salve para aplicar as regras aos destinos.</small></div>
-          {!contaAtiva.length&&<p>Adicione uma conta em Conexões para configurar os portais.</p>}
+          {producao?<p>Nenhum provedor conectado. O conteúdo permanece na loja.</p>:
+            !contaAtiva.length&&<p>Adicione uma conta em Conexões para configurar os portais.</p>}
           <div className="ae-contas">
-            {contaAtiva.map(c=>{
+            {!producao&&contaAtiva.map(c=>{
               const r=ed.regras.find(x=>x.conta===c.id)??semRegra(c.id);
               const oferta=v.ofertas.find(x=>x.conta===c.id);
               const texto=c.contato?ed.descricao:ed.semContato;
@@ -495,7 +498,7 @@ function Formulario(props:PropsEditor&{aba:number;trocar:(i:number)=>void}){
     </div>)}
     {erro&&<p role="alert">{erro}</p>}
     <div className="ae-linha ae-rodape">
-      <small>{v.vendido?'Venda simulada. Edição indisponível.':ed.revisado?'Descrições revisadas':'A publicação exige a revisão das descrições.'}</small>
+      <small>{producao?(v.vendido?'Edição indisponível.':'Conteúdo interno da loja.'):v.vendido?'Venda simulada. Edição indisponível.':ed.revisado?'Descrições revisadas':'A publicação exige a revisão das descrições.'}</small>
       <button type="button" className="primario" disabled={travado||!!erro} onClick={salvar}>Salvar anúncio</button>
     </div>
   </section>;

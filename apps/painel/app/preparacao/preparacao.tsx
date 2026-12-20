@@ -7,6 +7,7 @@ import Avaliar from './avaliacao';
 import type {OperarAvaliacao} from './identificacao';
 import Servicos from './servicos';
 import './preparacao.css';
+import {useProducao} from '../producao';
 
 const quando=(d:string)=>new Date(d).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
 const rotulos:Record<string,string>={salvar:'Rascunho salvo',solicitar:'Aprovação solicitada',devolver:'Devolução para revisão',
@@ -80,13 +81,15 @@ function Situacao({item,minimo,ativos}:{item:Resumo;minimo:number;ativos:Set<str
 }
 
 export default function Preparacao({pedir,anuncios}:{pedir:PedirPreparacao;anuncios:PedirAnuncios}){
+  const producao=useProducao();
   const [ativos,registrar]=useState<Set<string>>(new Set());
   useEffect(()=>{
+    if(producao)return;
     let vigente=true;
     anuncios('listar').then(p=>{if(vigente)registrar(new Set(p.veiculos.filter(v=>
       !v.vendido&&!v.bloqueado&&v.ofertas.some(o=>o.ativa)).map(v=>v.id)));}).catch(()=>{if(vigente)registrar(new Set());});
     return ()=>{vigente=false;};
-  },[anuncios]);
+  },[anuncios,producao]);
   const [painel,mostrar]=useState<PainelPreparacao>();
   const [novo,criar]=useState(false),[ocupado,ocupar]=useState(false),[erro,avisar]=useState('');
   const [busca,buscar]=useState(''),[filtro,filtrar]=useState(''),[ciclo,escolher]=useState('');
@@ -131,7 +134,8 @@ export default function Preparacao({pedir,anuncios}:{pedir:PedirPreparacao;anunc
       <div className="pr-linha"><h2>Avaliação aprovada</h2><Situacao ativos={ativos} item={atual} minimo={painel.minimo}/></div>
       <Servicos atual={atual} painel={painel} ocupado={ocupado} operar={operar}/>
     </>:<Avaliar atual={atual} painel={painel} ocupado={ocupado} operar={operar}/>}
-    {atual&&<><Consultas a={atual} ocupado={ocupado} operar={operar}/><Detalhes a={atual} painel={painel}/></>}
+    {producao&&<p className="pr-bloco">Consulta veicular indisponível. Nenhum provedor conectado. Os dados da avaliação são preenchidos manualmente.</p>}
+    {atual&&<>{!producao&&<Consultas a={atual} ocupado={ocupado} operar={operar}/>}<Detalhes a={atual} painel={painel}/></>}
   </div>;
   const lista=painel.resumos;
   const classificacao=(r:Resumo)=>pendencias(r,painel.minimo).elegivel?'Elegíveis':r.status==='Aprovada'?'Em preparação':r.status;
@@ -170,6 +174,6 @@ export default function Preparacao({pedir,anuncios}:{pedir:PedirPreparacao;anunc
         <button disabled={ocupado} aria-label={'Abrir '+(r.placa||r.modelo)} onClick={()=>void operar('abrir',{id:r.id})}>Abrir <Icone nome="depois"/></button>
       </article>)}
     </section>
-    <small>A elegibilidade considera a avaliação, o preço, o bloqueio, as fotos, o recebimento e os serviços. O módulo Anúncios simula a publicação por destino.</small>
+    <small>A elegibilidade considera a avaliação, o preço, o bloqueio, as fotos, o recebimento e os serviços. {producao?<a href="/conta#anuncios">Preparar conteúdo em Anúncios</a>:'O módulo Anúncios simula a publicação por destino.'}</small>
   </div>;
 }

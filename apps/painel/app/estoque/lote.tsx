@@ -5,6 +5,7 @@ import {exemploEstoque,cabecalho,colunas,conferir,exportarEstoque,lerEstoque,pla
 import type {PainelEstoque,PedirEstoque,VeiculoEstoque} from '../../lib/estoque';
 import {Icone} from '../icones';
 import './lote.css';
+import {useProducao} from '../producao';
 
 type Props={painel:PainelEstoque;visiveis:VeiculoEstoque[];pedir:PedirEstoque;atualizar:(p:PainelEstoque)=>void};
 
@@ -17,6 +18,7 @@ function baixar(nome:string,bytes:ArrayBuffer){
 }
 
 export default function Lote({painel,visiveis,pedir,atualizar}:Props){
+  const producao=useProducao();
   const [modo,abrir]=useState<'importar'|'exportar'|null>(null);
   const [linhas,prever]=useState<PreviaLinha[]>([]);
   const [nome,escolher]=useState('');
@@ -79,13 +81,13 @@ export default function Lote({painel,visiveis,pedir,atualizar}:Props){
       <div className="lt-conteudo">
         <h2 id="lt-titulo">{modo==='importar'?'Importar estoque':'Exportar estoque'}</h2>
         {modo==='importar'?<>
-          <p>Envie uma aba XLSX com até 30 veículos e 5 MB. Use valores em reais e dados fictícios. As entradas são históricas, com dados livres e sem geração de títulos.</p>
+          <p>Envie uma aba XLSX com até 30 veículos e 5 MB. Use valores em reais{producao?'':' e dados fictícios'}. As entradas são históricas, com dados livres e sem geração de títulos.</p>
           <div className="lt-acoes">
             <button type="button" disabled={ocupado} onClick={()=>void executar(async()=>{
               baixar('Modelo de estoque',planilha([cabecalho]));prepararModelo(true);
             })}>Baixar modelo</button>
             <button type="button" disabled={ocupado} onClick={()=>arquivo.current?.click()}>Selecionar planilha</button>
-            <button type="button" disabled={ocupado} onClick={()=>ler(exemploEstoque())}>Exemplo de estoque</button>
+            {!producao&&<button type="button" disabled={ocupado} onClick={()=>ler(exemploEstoque())}>Exemplo de estoque</button>}
             <input hidden ref={arquivo} type="file" accept=".xlsx" aria-label="Arquivo de estoque" disabled={ocupado}
               onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)ler(f)}}/>
           </div>

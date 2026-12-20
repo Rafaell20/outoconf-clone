@@ -24,7 +24,8 @@ const rotas=new Map<string,(r:Request,id:Identidade)=>Promise<Response>>([
 // continua verificando identidade, sessão, perfil e loja em cada operação.
 function sessao(req:Request,config:Config):Identidade {
   const chave=Buffer.from(config.segredo,'hex');
-  const contexto=Buffer.from([nome,'v1',config.origem,config.url].join('|'));
+  const escopo=config.producao?['producao',...config.acessos]:[];
+  const contexto=Buffer.from([nome,'v1',config.origem,config.url,...escopo].join('|'));
   const credenciais=new Map<string,Credencial>();
   function abrir(){
     const valor=tokenDaConta(req,nome);
@@ -53,7 +54,7 @@ function sessao(req:Request,config:Config):Identidade {
     const valor=Buffer.concat([iv,enc.getAuthTag(),conteudo]).toString('base64url');
     return nome+'='+valor+flags+Math.ceil((c.expira-Date.now())/1000);
   }
-  const identidade=identidadeSupabase(supabase(config,credenciais));
+  const identidade=identidadeSupabase(supabase(config,credenciais),config.producao);
   return Object.assign(identidade,{online:{token:abrir(),cookie}});
 }
 

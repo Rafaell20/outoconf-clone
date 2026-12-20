@@ -17,7 +17,32 @@ const campos=new Map<string,string[]>([
   ['convidar',['loja','nome','email','perfil']]
 ]);
 
-export function identidadeSupabase(banco:Banco):Identidade{
+// O módulo vem do handler, nunca do corpo enviado pelo navegador.
+function simulacao(fn:string,acao:string,campos:unknown){
+  const d=(campos??{}) as Record<string,unknown>;
+  switch(fn){
+    case 'rp_anuncios': return !['listar','salvar'].includes(acao);
+    case 'rp_preparacao': return ['consultar','conciliar'].includes(acao);
+    case 'rp_pessoas': return acao==='contato'&&Object.hasOwn(d,'catalogo');
+    case 'rp_crm':
+      if(acao==='captar')return d.origem!=='Manual';
+      if(acao==='configurar')return d.eventos===true;
+      if(acao==='configurarAgenda')return d.negociacaoObrigatoria===true;
+      if(acao==='configurarAutomacao')return !!(d.regras as {posVenda?:boolean})?.posVenda;
+      if(acao==='finalizar')return !!(d.negociacao||d.tipoNegociacao);
+      if(acao==='lote')return !!(d.destino as {tipoNegociacao?:string})?.tipoNegociacao;
+      if(acao==='importar'||acao==='preverImportacao')
+        return Array.isArray(d.linhas)&&d.linhas.some(l=>l?.origem!=='Manual');
+  }
+  return false;
+}
+
+export function identidadeSupabase(banco:Banco,producao=false):Identidade{
+  function permitePainel(painel:unknown){
+    if(!painel||typeof painel!=='object')return false;
+    const restrita='producaoRestrita' in painel&&painel.producaoRestrita===true;
+    return restrita===producao&&(!producao||('gestor' in painel&&painel.gestor===true));
+  }
   return async(d,token,contexto)=>{
     const acao=String(d.acao);
     try{
@@ -31,8 +56,13 @@ export function identidadeSupabase(banco:Banco):Identidade{
         if(!token)return {status:401};
         if(!contexto?.loja)return {status:404};
         banco.validarSessao(token);
-        return {data:await banco.rpc(token,fn,{p_loja:contexto.loja,p_acao:acao,p_dados:d.campos})};
+        if(producao&&simulacao(fn,acao,d.campos))return {status:403};
+        const data=await banco.rpc(token,fn,{p_loja:contexto.loja,p_acao:acao,p_dados:d.campos});
+        if(producao&&fn==='rp_pessoas'&&acao==='opcoes'&&data&&typeof data==='object')
+          return {data:{...data,catalogo:[]}};
+        return {data};
       }
+      if(producao&&acao==='convidar')return {status:403};
       if(['google','confirmar','recuperar','redefinir','todas','push'].includes(acao))return {status:403};
       if(acao==='entrar'){
         const sessao=await banco.entrar(String(d.email).trim(),String(d.senha));
@@ -40,6 +70,7 @@ export function identidadeSupabase(banco:Banco):Identidade{
           const loja=await banco.rpc(sessao.token,'rp_entrar_conta');
           const painel=await banco.rpc(sessao.token,'rp_conta',{p_acao:'painel',p_dados:{}});
           if(!painel||typeof painel!=='object'||!('loja' in painel)||painel.loja!==loja)throw Error('Conta indisponível.');
+          if(!permitePainel(painel))throw new Response(null,{status:403});
           return {data:{painel},token:sessao.token};
         }catch(e){
           await banco.sair(sessao.token).catch(()=>{});
@@ -71,7 +102,9 @@ export function identidadeSupabase(banco:Banco):Identidade{
       const permitidos=campos.get(acao);
       if(!permitidos)return {status:404};
       const p_dados=Object.fromEntries(permitidos.filter(k=>Object.hasOwn(d,k)).map(k=>[k,d[k]]));
-      return {data:{painel:await banco.rpc(token,'rp_conta',{p_acao:acao,p_dados})}};
+      const painel=await banco.rpc(token,'rp_conta',{p_acao:acao,p_dados});
+      if(!permitePainel(painel))return {status:401};
+      return {data:{painel}};
     }catch(e){
       if(!(e instanceof Response))return {status:503};
       if(e.status===422||e.status===409){

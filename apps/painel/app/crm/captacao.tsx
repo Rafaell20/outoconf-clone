@@ -3,6 +3,7 @@
 import {useRef,useState,type FormEvent} from 'react';
 import {quadros,type PainelCRM,type PropsCRM} from '../../lib/crm';
 import {exemplo,lerLeads} from '../../lib/crm-xlsx';
+import {useProducao} from '../producao';
 import {contatosVisiveis,resumoImportacao,telefoneBR} from '../../lib/crm-lista';
 import {origemSimulada} from '../../../../packages/integrations/leads';
 import './captacao.css';
@@ -17,6 +18,7 @@ const campo=(f:FormData,nome:string)=>String(f.get(nome)??'').trim();
 type PropsCaptacao=PropsCRM&{abrir:(id:string)=>void;previa?:PainelCRM['importacao'];resultado:string;limpar:()=>void};
 
 function Planilha({operar,ocupado,previa,resultado,limpar}:PropsCaptacao){
+  const producao=useProducao();
   const [linhas,prever]=useState<Awaited<ReturnType<typeof lerLeads>>>([]);
   const [erro,falhar]=useState('');
   const [lendo,ler]=useState(false);
@@ -24,7 +26,8 @@ function Planilha({operar,ocupado,previa,resultado,limpar}:PropsCaptacao){
     if(!arquivo)return;
     prever([]); falhar(''); limpar(); ler(true);
     try{
-      const validas=await lerLeads(arquivo);
+      const lidas=await lerLeads(arquivo);
+      const validas=producao?lidas.map(l=>({...l,origem:'Manual'})):lidas;
       if(await operar('preverImportacao',{linhas:validas}))prever(validas);
     }
     catch(e){falhar(e instanceof Error?e.message:'Não foi possível abrir a planilha.');}
@@ -40,8 +43,10 @@ function Planilha({operar,ocupado,previa,resultado,limpar}:PropsCaptacao){
     <summary>Importar atendimentos</summary>
     <p>Até 30 linhas em XLSX de 5 MB. Repetir o mesmo arquivo preserva os atendimentos. Para um novo interesse, use outro identificador.</p>
     <div className="cr-acoes">
-      <button disabled={lendo||ocupado} onClick={()=>void abrir(exemplo())}>Carregar exemplo</button>
-      <button onClick={baixar}>Baixar exemplo</button>
+      {producao?<p>Use as colunas Identificador, Nome, Telefone, E-mail, Veículo e Mensagem, nessa ordem. A origem será Manual.</p>:<>
+        <button disabled={lendo||ocupado} onClick={()=>void abrir(exemplo())}>Carregar exemplo</button>
+        <button onClick={baixar}>Baixar exemplo</button>
+      </>}
       <label className="cap-arquivo">Escolher planilha<input aria-label="Planilha de atendimentos" type="file"
         disabled={lendo||ocupado} accept=".xlsx" onChange={e=>{void abrir(e.target.files?.[0]);e.target.value='';}}/></label>
     </div>
@@ -117,6 +122,7 @@ function Integracao({operar,ocupado}:PropsCRM){
 }
 
 function Filas({painel,operar,ocupado}:PropsCRM){
+  const producao=useProducao();
   const {config,equipe}=painel;
   const [tags,rotular]=useState(config.etiquetas??[]);
   function salvar(e:FormEvent<HTMLFormElement>){
@@ -124,7 +130,7 @@ function Filas({painel,operar,ocupado}:PropsCRM){
     const f=new FormData(e.currentTarget);
     const origens=Array.from(new Set(campo(f,'origens').split('\n').map(x=>x.trim()).filter(Boolean)));
     void operar('configurar',{modo:campo(f,'modo'),minutos:Number(campo(f,'minutos')),disponiveis:f.getAll('presentes'),
-      eventos:f.has('eventos'),origens,etiquetas:tags.map(t=>({...t,nome:t.nome.trim()}))});
+      eventos:!producao&&f.has('eventos'),origens:producao?config.origens??[]:origens,etiquetas:tags.map(t=>({...t,nome:t.nome.trim()}))});
   }
   return <details className="cap-caixa">
     <summary>Distribuição, origens e tags</summary>
@@ -133,12 +139,12 @@ function Filas({painel,operar,ocupado}:PropsCRM){
         <label>Distribuição<select name="modo" defaultValue={config.modo??'Fila'}><option>Fila</option><option>Rodízio</option></select></label>
         <label>Redistribuir após (min)<input name="minutos" required type="number" min="0" max="1440" defaultValue={config.minutos??0}/></label>
       </div>
-      <p>Na fila, o vendedor assume o atendimento. O rodízio alterna os disponíveis em cada quadro. O piloto revisa os prazos a cada minuto. Use zero para manter o responsável.</p>
+      <p>Na fila, o vendedor assume o atendimento. O rodízio alterna os disponíveis em cada quadro. {producao?'Use Rever pendentes agora para aplicar os prazos.':'O piloto revisa os prazos a cada minuto.'} Use zero para manter o responsável.</p>
       <fieldset><legend>Disponíveis para o rodízio</legend>
         {equipe.map(p=><label key={p.id}><input type="checkbox" name="presentes" value={p.id} defaultChecked={p.disponivel}/>{p.nome}</label>)}
       </fieldset>
-      <label><input name="eventos" type="checkbox" defaultChecked={config.eventos===true}/>Registrar mudanças de etapa na fila de integração simulada</label>
-      <label>Origens adicionais, uma por linha<textarea name="origens" rows={3} defaultValue={config.origens?.join('\n')}/></label>
+      {!producao&&<><label><input name="eventos" type="checkbox" defaultChecked={config.eventos===true}/>Registrar mudanças de etapa na fila de integração simulada</label>
+      <label>Origens adicionais, uma por linha<textarea name="origens" rows={3} defaultValue={config.origens?.join('\n')}/></label></>}
       {tags.map((t,i)=><div key={i} className="cr-acoes">
         <label>Nome da tag<input required maxLength={50} value={t.nome} onChange={e=>rotular(tags.map((v,j)=>j===i?{...v,nome:e.target.value}:v))}/></label>
         <label>Cor<input type="color" value={t.cor} onChange={e=>rotular(tags.map((v,j)=>j===i?{...v,cor:e.target.value}:v))}/></label>
@@ -154,6 +160,7 @@ function Filas({painel,operar,ocupado}:PropsCRM){
 }
 
 export default function Captacao(props:PropsCaptacao){
+  const producao=useProducao();
   const {painel,operar,ocupado,abrir,limpar}=props;
   const [origem,canal]=useState('Manual');
   const [ciclo,selecionar]=useState('');
@@ -163,7 +170,7 @@ export default function Captacao(props:PropsCaptacao){
   const [consentimento,confirmar]=useState('');
   const [erro,falhar]=useState('');
   const chave=useRef('');
-  const fontes=painel.gestor?Array.from(new Set([...canais,...painel.config.origens??[]])):['Manual'];
+  const fontes=painel.gestor&&!producao?Array.from(new Set([...canais,...painel.config.origens??[]])):['Manual'];
   const contatos=origem==='Manual'?contatosVisiveis(painel.leads,telefone,email):[];
   const existente=contatos.find(l=>l.id===escolha)??contatos.find(l=>l.status!=='Arquivado')??contatos[0];
   const coincidencias=contatos.map(l=>l.id).join(',');
@@ -193,7 +200,7 @@ export default function Captacao(props:PropsCaptacao){
   return <div className="cap-colunas">
     <section className="cap-caixa">
       <h2>Novo atendimento</h2>
-      <p>Informe o nome e ao menos uma forma de contato. Use apenas dados fictícios.</p>
+      <p>Informe o nome e ao menos uma forma de contato. {producao?'Captação automática indisponível. Nenhum provedor conectado.':'Use apenas dados fictícios.'}</p>
       <form onSubmit={salvar} onInput={()=>{falhar('');limpar();}}>
         <label>Nome do contato<input required name="nome" maxLength={150}/></label>
         <div className="cap-grade">
@@ -233,6 +240,6 @@ export default function Captacao(props:PropsCaptacao){
         <div><button className="primario" disabled={ocupado||!!existente&&!confirmado}>Salvar atendimento</button></div>
       </form>
     </section>
-    {painel.gestor&&<aside><Planilha {...props}/><Integracao {...props}/><Filas {...props}/><Acessos {...props}/></aside>}
+    {painel.gestor&&<aside><Planilha {...props}/>{!producao&&<Integracao {...props}/>}<Filas {...props}/><Acessos {...props}/></aside>}
   </div>;
 }

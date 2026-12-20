@@ -5,6 +5,7 @@ import { consultarPlaca, placaValida, validarEntrada } from '../../lib/entrada';
 import { lerValor } from '../../lib/financeiro-veiculo';
 import type { EntradaVeiculo, PainelEstoque, PedirEstoque } from '../../lib/estoque';
 import { Icone } from '../icones';
+import {useProducao} from '../producao';
 import { baseEntrada, Dinheiro, Perda } from './valores';
 
 const modalidades = {
@@ -42,7 +43,8 @@ function Formulario({ modalidade, painel, pedir, cancelar, concluir }: Props & {
     ...exemploInicial, placa: '', chassi: '', marca: '', modelo: '', anoModelo: '', anoFabricacao: '',
     versao: '', cor: '', km: '', tipo: 'Carro' as EntradaVeiculo['tipo'],
   }));
-  const [livre, modoLivre] = useState(false);
+  const producao=useProducao();
+  const [livre, modoLivre] = useState(producao);
   const [zero, zeroKm] = useState(false);
   const [auto, autopropelido] = useState(false);
   const [garantia, garantir] = useState(false);
@@ -133,7 +135,7 @@ function Formulario({ modalidade, painel, pedir, cancelar, concluir }: Props & {
   return <form className="et-painel et-entrada" onSubmit={salvar} autoComplete="off"
     onInput={() => { if (erro) falhar(''); }}>
     <div className="et-topo"><h3>Entrada por {modalidade.toLowerCase()}</h3>
-      <small>Rascunho local · Dados fictícios</small></div>
+      <small>{producao?'Cadastro manual · Confira os dados antes de confirmar.':'Rascunho local · Dados fictícios'}</small></div>
     {modalidade !== 'Compra' && <fieldset className="et-campos" disabled={ocupado}>
       <legend>{consignado ? 'Condições da consignação' : 'Origem da troca'}</legend>
       <div className="et-cliente et-largo">
@@ -161,24 +163,24 @@ function Formulario({ modalidade, painel, pedir, cancelar, concluir }: Props & {
           if (e.target.checked) definir({ ...base, km: '0' });
         }} />Zero km</label>
         <label><input type="checkbox" checked={auto} onChange={e => autopropelido(e.target.checked)} />Autopropelido</label>
-        <label><input type="checkbox" checked={livre} onChange={e => {
+        {!producao&&<label><input type="checkbox" checked={livre} onChange={e => {
           modoLivre(e.target.checked); avisar('');
           definir({ ...base, marca: '', modelo: '', anoModelo: '', anoFabricacao: '', versao: '' });
-        }} />Sem FIPE</label>
+        }} />Sem FIPE</label>}
       </div>
       <div className="et-placa-busca">
         <label>Placa<input value={base.placa} placeholder="ABC1D23" maxLength={8} required={!zero && !auto}
           onChange={e => { definir({ ...base, placa: e.target.value.toUpperCase() }); avisar(''); alertarPlaca(''); }} /></label>
-        <button type="button" aria-label="Buscar placa" disabled={!base.placa.trim()} onClick={buscarPlaca}>
+        {!producao&&<button type="button" aria-label="Buscar placa" disabled={!base.placa.trim()} onClick={buscarPlaca}>
           <Icone nome="busca" />Buscar
-        </button>
+        </button>}
       </div>
       <label>Chassi<input value={base.chassi} required minLength={17} maxLength={17}
         onChange={e => definir({ ...base, chassi: e.target.value.toUpperCase() })} /></label>
       <label>Quilometragem<input inputMode="numeric" value={base.km} required maxLength={7}
         onChange={e => definir({ ...base, km: e.target.value })} /></label>
       {erroPlaca ? <p className="et-largo et-erro" role="alert">{erroPlaca}</p> :
-        <small className="et-largo" role="status">{aviso || 'Use RPT1A23 para testar a busca de placa.'}</small>}
+        <small className="et-largo" role="status">{producao?'Consulta por placa indisponível. Preencha a identificação manualmente.':aviso || 'Use RPT1A23 para testar a busca de placa.'}</small>}
       {auto && <>
         <label>Número de série<input name="serie" maxLength={60} /></label>
         <label>Motor<input name="motor" maxLength={60} /></label>
@@ -188,7 +190,7 @@ function Formulario({ modalidade, painel, pedir, cancelar, concluir }: Props & {
     <fieldset disabled={ocupado} className="et-campos">
       <legend>{livre ? 'Dados livres para revisão' : 'Catálogo de teste'}</legend>
       {camposCatalogo.map(c => {
-        const itens = catalogoFicticio.opcoes(c, base);
+        const itens = producao ? ['Carro','Moto','Caminhão'] : catalogoFicticio.opcoes(c, base);
         const ano = c === 'anoModelo' || c === 'anoFabricacao';
         return <label key={c}>{rotulos[c]}
           {livre && c !== 'tipo' ? <input required maxLength={ano ? 4 : 100} inputMode={ano ? 'numeric' : 'text'}

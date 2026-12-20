@@ -13,6 +13,7 @@ import { Navegacao,contaPaginas,type TelaConta } from '../navegacao';
 import Catalogo from '../catalogo/catalogo';
 import ContaLoja from './loja';
 import type {Painel} from './tipos';
+import {Producao,useProducao} from '../producao';
 
 const Anuncios=dynamic(()=>import('../anuncios/anuncios'),{ssr:false,loading:()=> <p role="status">Abrindo os anúncios…</p>});
 const CRM=dynamic(()=>import('../crm/crm'),{ssr:false,loading:()=> <p role="status">Abrindo o CRM…</p>});
@@ -26,7 +27,13 @@ type Retorno={painel?:Painel;sessoes?:Sessao[];encerrada?:boolean;desafio?:strin
 const titulos={entrar:'Entrar na conta',google:'Conta Google de teste',confirmar:'Verificação em duas etapas',
   recuperar:'Recuperar senha',enviado:'Confira seu e-mail',redefinir:'Escolha uma nova senha'};
 
-export default function Conta({remoto,financeiro=false,simularPush=false,online=false}:{remoto:boolean;financeiro?:boolean;simularPush?:boolean;online?:boolean}){
+type OpcoesConta={remoto:boolean;financeiro?:boolean;simularPush?:boolean;online?:boolean};
+export default function Conta({producao=false,...opcoes}:OpcoesConta&{producao?:boolean}){
+  return <Producao.Provider value={producao}><Conteudo {...opcoes}/></Producao.Provider>;
+}
+function Conteudo({remoto,financeiro=false,simularPush=false,online=false}:OpcoesConta){
+  const producao=useProducao();
+  const ambiente=producao?'Produção':'Homologação · Dados fictícios';
   const menu=!remoto||online;
   const [endereco,irPara]=useState('');
   useEffect(()=>{
@@ -222,7 +229,7 @@ export default function Conta({remoto,financeiro=false,simularPush=false,online=
     }
     const ativa=tela==='alertas'?'Alertas':tela==='lojas'?'Loja e horários':tela==='estoque'?'Estoque':'Equipe';
     return <Navegacao key={chave} marca={false} conta={conta} loja={painel.loja} tela={tela}
-      permiteArquivo={!online} ambiente={online?'Homologação · Dados fictícios':'Banco local de teste'} claro={claro} ocupado={ocupado} vencidos={0}
+      permiteArquivo={!online} ambiente={online?ambiente:'Banco local de teste'} claro={claro} ocupado={ocupado} vencidos={0}
       alternar={alternar} sair={()=>void executar('sair')} navegar={()=>{}}
       atualizar={()=>{if(tela==='anuncios'||tela==='crm'||tela==='estoque'||tela==='preparacao')recarregarPatio(r=>r+1);void executar(tela==='sessoes'?'sessoes':'painel')}}>
       {feedback}
@@ -239,7 +246,7 @@ export default function Conta({remoto,financeiro=false,simularPush=false,online=
     <header><div className="barra ca-barra">
       <a href="/" className="logo" aria-label={remoto?'RP Motors':'RP Motors · Voltar ao painel financeiro'}><i>RP</i> MOTORS</a>
       <div className="espaco"/>
-      <span className="selo">{online?'Homologação · Dados fictícios':remoto?'Supabase · Produção':'Conta local de teste'}</span>
+      <span className="selo">{online?ambiente:remoto?'Supabase · Produção':'Conta local de teste'}</span>
       {painel&&<button type="button" disabled={ocupado} onClick={()=>void executar('sessoes')}>Sessões</button>}
       <button type="button" className="icone" aria-label="Alternar tema" onClick={alternar}><Icone nome={claro?'lua':'sol'}/></button>
       {painel&&<button type="button" disabled={ocupado} onClick={()=>void executar('sair')}><Icone nome="sair"/> Sair</button>}
@@ -251,7 +258,7 @@ export default function Conta({remoto,financeiro=false,simularPush=false,online=
       </main>:
       <main className="entrada ca-entrada">
         <div className="identidade">
-          <div className="rotulo">RP Motors / {online?'Homologação':remoto?'Produção':'Acesso'}</div>
+          <div className="rotulo">RP Motors / {online&&!producao?'Homologação':remoto?'Produção':'Acesso'}</div>
           <h1>Sua loja.<br/><span>Sua equipe.</span></h1>
           <PerfilVeiculo/>
         </div>
@@ -303,7 +310,7 @@ export default function Conta({remoto,financeiro=false,simularPush=false,online=
             </>}
           </form>}
           {etapa!=='entrar'&&<button type="button" disabled={ocupado} onClick={()=>navegar('entrar')}>{etapa==='google'?'Cancelar':'Voltar ao login'}</button>}
-          <small>{online?'Use sua conta vinculada à loja. Cadastre somente dados fictícios durante os testes.':remoto?'Supabase de produção. Entre com uma conta autorizada e vinculada à loja.':'Ambiente local. Use apenas contas fictícias. Nenhuma mensagem será enviada.'}</small>
+          <small>{producao?'Entre com a sua conta autorizada e vinculada à loja.':online?'Use sua conta vinculada à loja. Cadastre somente dados fictícios durante os testes.':remoto?'Supabase de produção. Entre com uma conta autorizada e vinculada à loja.':'Ambiente local. Use apenas contas fictícias. Nenhuma mensagem será enviada.'}</small>
         </section>
       </main>}
   </>;

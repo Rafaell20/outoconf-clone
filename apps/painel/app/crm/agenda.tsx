@@ -9,6 +9,7 @@ import {moeda} from '../../lib/custos';
 import {lerValor} from '../../lib/financeiro-veiculo';
 import {Dinheiro} from '../estoque/valores';
 import './agenda.css';
+import {useProducao} from '../producao';
 
 const chave=(l:Lead)=>({id:l.id,versao:l.versao});
 const habilita=(l:Lead,acao:string)=>l.acoes_permitidas.includes(acao);
@@ -26,7 +27,8 @@ const situacao=(l:Lead,agora:string)=>{
 const diaSemana=new Intl.DateTimeFormat('pt-BR',{weekday:'long',timeZone:'UTC'});
 
 function Configurar({painel,operar,ocupado}:PropsCRM){
-  const [obrigatoria,exigir]=useState(!!painel.config.negociacaoObrigatoria);
+  const producao=useProducao();
+  const [obrigatoria,exigir]=useState(!producao&&!!painel.config.negociacaoObrigatoria);
   const [texto,personalizar]=useState((painel.config.motivos??[]).join('\n'));
   const adicionais=texto.split('\n').map(m=>m.trim()).filter(Boolean);
   const distintos=new Set([...motivosInsucesso,...adicionais].map(m=>m.toLocaleLowerCase('pt-BR')));
@@ -35,8 +37,8 @@ function Configurar({painel,operar,ocupado}:PropsCRM){
   return <details className="ag-bloco">
     <summary>Regras de fechamento</summary>
     <div className="ag-grade">
-      <label className="ag-check"><input type="checkbox" checked={obrigatoria} disabled={ocupado}
-        onChange={e=>exigir(e.target.checked)}/>Exigir negociação vinculada para registrar sucesso</label>
+      {!producao&&<label className="ag-check"><input type="checkbox" checked={obrigatoria} disabled={ocupado}
+        onChange={e=>exigir(e.target.checked)}/>Exigir negociação vinculada para registrar sucesso</label>}
       <label>Motivos adicionais de insucesso<textarea value={texto} rows={3} disabled={ocupado}
         onChange={e=>personalizar(e.target.value)}/></label>
       <small>Um motivo por linha, com até 100 caracteres. Os 13 motivos padrão continuam disponíveis.</small>
@@ -175,6 +177,7 @@ function Compromisso({painel,lead:l,operar,ocupado,fechar,retorno}:Formulario&{r
 }
 
 function Propor({lead:l,painel,operar,ocupado,fechar}:Formulario){
+  const producao=useProducao();
   const [tipo,escolher]=useState('Venda');
   const [forma,pagamento]=useState('À vista');
   const [valor,preco]=useState('');
@@ -225,7 +228,7 @@ function Propor({lead:l,painel,operar,ocupado,fechar}:Formulario){
       {valido&&<strong aria-live="polite">Principal a financiar {moeda(total!-sinal!)}</strong>}
     </>}
     {!valido&&<small>Informe um valor positivo. A entrada não pode superar o valor do veículo e, no financiamento, deve sobrar saldo.</small>}
-    <small>A proposta é uma simulação. O piloto não contrata crédito nem registra uma venda.</small>
+    <small>A proposta é uma simulação. {producao?'Não há contratação de crédito ou registro de venda.':'O piloto não contrata crédito nem registra uma venda.'}</small>
     <div className="ag-acoes">
       <button type="button" disabled={ocupado} onClick={fechar}>Cancelar</button>
       <button className="primario" disabled={ocupado||!valido}>Salvar proposta</button>
@@ -240,14 +243,15 @@ function Encerrar({lead:l,painel,operar,ocupado,fechar,descarte}:Formulario&{des
   const [tipo,escolher]=useState('');
   const [usuario,atribuir]=useState('');
   const [motivo,justificar]=useState('');
-  const obrigatorio=!!painel.config.negociacaoObrigatoria;
+  const producao=useProducao();
+  const obrigatorio=!producao&&!!painel.config.negociacaoObrigatoria;
   const ganho=status==='Sucesso';
   const pronto=!!status&&(ganho?!!usuario&&(!obrigatorio||vincular)&&(!vincular||!!tipo):!!motivo);
   async function salvar(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     if(!pronto)return;
     const f=new FormData(e.currentTarget);
-    const dados=descarte?{motivo}:ganho?{status,vendedor:usuario,...(vincular&&{
+    const dados=descarte?{motivo}:ganho?{status,vendedor:usuario,...(!producao&&vincular&&{
       tipoNegociacao:tipo,negociacao:'SIM-'+l.id})}:{status,motivo,observacaoFinal:String(f.get('observacaoFinal')??'').trim()};
     if(await operar(descarte?'descartar':'finalizar',{...chave(l),...dados}))fechar();
   }
@@ -265,14 +269,14 @@ function Encerrar({lead:l,painel,operar,ocupado,fechar,descarte}:Formulario&{des
       <label>Vendedor da venda<select required value={usuario} onChange={e=>atribuir(e.target.value)}>
         <option value="">Selecione o vendedor</option>{equipe(painel)}
       </select></label>
-      <label className="ag-check"><input type="checkbox" checked={vincular} required={obrigatorio}
+      {!producao&&<><label className="ag-check"><input type="checkbox" checked={vincular} required={obrigatorio}
         onChange={e=>marcar(e.target.checked)}/>Vincular negociação simulada</label>
       <small>{obrigatorio?'Esta loja exige o vínculo para registrar sucesso.':'O vínculo é opcional nesta loja.'}
         {' '}A referência pertence a este atendimento na loja ativa.</small>
       {vincular&&<label>Tipo de negociação<select required value={tipo} onChange={e=>escolher(e.target.value)}>
         <option value="">Escolha o tipo</option>
         {tiposProposta.map(t=><option key={t}>{t}</option>)}
-      </select></label>}
+      </select></label>}</>}
     </>}
     {status&&!ganho&&<>
       <label>{descarte?'Motivo do descarte':'Motivo do insucesso'}
@@ -293,6 +297,7 @@ function Encerrar({lead:l,painel,operar,ocupado,fechar,descarte}:Formulario&{des
 
 type Acao='agendar'|'recontato'|'proposta'|'finalizar'|'descartar';
 function Ficha(props:PropsLead){
+  const producao=useProducao();
   const {lead:l,painel,ocupado}=props;
   const [acao,abrir]=useState<Acao>();
   const livre=Livre.includes(l.status);
@@ -321,7 +326,7 @@ function Ficha(props:PropsLead){
       {l.motivo&&<p>{l.motivo}</p>}
       {l.observacaoFinal&&<p>{l.observacaoFinal}</p>}
       {l.vendedor&&<p>Vendedor · {vendedor(painel,l.vendedor)}</p>}
-      {l.negociacao&&<small>{l.tipoNegociacao} · Vínculo simulado · Loja de origem {l.lojaOrigem}</small>}
+      {!producao&&l.negociacao&&<small>{l.tipoNegociacao} · Vínculo simulado · Loja de origem {l.lojaOrigem}</small>}
     </div>:acao&&habilita(l,acao)?
       (acao==='agendar'||acao==='recontato'?<Compromisso {...entrada} retorno={acao==='recontato'}/>:
         acao==='proposta'?<Propor {...entrada}/>:<Encerrar {...entrada} descarte={acao==='descartar'}/>):
