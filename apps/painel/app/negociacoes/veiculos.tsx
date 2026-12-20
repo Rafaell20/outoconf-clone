@@ -1,7 +1,7 @@
 import {moeda} from '../../lib/custos';
 import {Dinheiro,Perda} from '../estoque/valores';
 import {Icone} from '../icones';
-import {tituloSaida,type Calculo,type Painel,type Rascunho} from './dados';
+import {dia,tituloSaida,type Calculo,type Painel,type Rascunho} from './dados';
 
 type Props={d:Rascunho;p:Painel;calculo:Calculo;mudar:(parte:Partial<Rascunho>)=>void};
 export default function Veiculos({d,p,calculo:c,mudar}:Props){
@@ -9,7 +9,7 @@ export default function Veiculos({d,p,calculo:c,mudar}:Props){
   const alterar=(parte:Partial<typeof v>)=>mudar({entrada:{...v,...parte}});
   const manual=d.tipo!=='Venda';
   const placaOpcional=v.zeroKm||v.autopropelido;
-  const opcoes=p.veiculos.filter(x=>!c.lead?.ciclo||x.id===c.lead.ciclo);
+  const opcoes=p.veiculos.filter(x=>(!c.lead?.ciclo||x.id===c.lead.ciclo)&&(!x.consignado||d.tipo==='Venda'));
   function campo(chave:keyof typeof v,nome:string,max=100,numerico=false,obrigatorio=true){
     return <label>{nome}
       <input value={String(v[chave])} maxLength={max} autoComplete="off" required={obrigatorio}
@@ -26,13 +26,16 @@ export default function Veiculos({d,p,calculo:c,mudar}:Props){
           mudar({ciclo:e.target.value,versaoEstoque:saida?.versao});
         }}>
           <option value="">Selecione um veículo</option>
-          {opcoes.map(x=><option key={x.id} value={x.id}>{tituloSaida(x)} · {moeda(x.venda)}</option>)}
+          {opcoes.map(x=><option key={x.id} value={x.id}>{tituloSaida(x)} · {moeda(x.venda)}{x.consignado?' · Consignado':''}</option>)}
         </select>
       </label>
-      {!opcoes.length&&<p className="ng-nota">{c.lead?.ciclo?'O veículo do atendimento não está disponível. Volte à etapa Cliente para rever o vínculo.':'Nenhum veículo próprio está disponível para venda. Confira o estoque e os bloqueios.'}</p>}
+      {d.tipo==='Troca'&&<small>A troca aceita somente veículos próprios na saída. Para um consignado, selecione Venda na etapa Tipo.</small>}
+      {!opcoes.length&&<p className="ng-nota">{c.lead?.ciclo?'O veículo do atendimento não está disponível. Volte à etapa Cliente para rever o vínculo.':'Nenhum veículo disponível. Confira o estoque e os bloqueios.'}</p>}
       {c.saida&&<div className="ng-par ng-faixa"><span><Icone nome="estoque"/> {c.saida.marca} {c.saida.modelo}</span>
         <strong>{moeda(c.saida.venda)}</strong>
       </div>}
+      {c.saida?.consignado&&<p className="ng-nota">Veículo consignado. O comprador precisa ser diferente do proprietário.
+        {c.saida.prazo&&' Prazo de consignação até '+dia(c.saida.prazo)+'.'}</p>}
       {c.saida&&c.saida.versao!==d.versaoEstoque&&<div className="ng-nota">
         <p>O veículo foi atualizado no estoque. Revise os dados e o preço acima para continuar.</p>
         <button type="button" onClick={()=>mudar({versaoEstoque:c.saida?.versao})}>Usar dados atuais</button>

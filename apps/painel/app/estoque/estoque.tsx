@@ -262,7 +262,7 @@ function Ficha({ painel, veiculo, atualizar, voltar, pedir, financeiro }: PropsF
     <div className="et-dados">
       <div className="et-topo">
         <button type="button" disabled={espera} onClick={voltar}><Icone nome="antes" />Voltar ao pátio</button>
-        {painel.gestor && !veiculo.bloqueado && veiculo.venda > 0 && veiculo.modalidade !== 'Consignação' &&
+        {painel.gestor && !veiculo.bloqueado && veiculo.venda > 0 &&
           <button type="button" className="primario" disabled={espera || sujo}
             onClick={() => { window.location.hash = 'negociacoes?ciclo=' + veiculo.id; }}>Iniciar saída</button>}
         {painel.gestor && <button type="button" disabled={espera || sujo}

@@ -59,6 +59,9 @@ function simular(t,restricoes={},respostas={}){
         return Response.json({code:'PT409',details:'chassi',message:'conteudo interno'},{status:409});
       case '/rest/v1/rpc/rp_pessoas':return Response.json({pessoas:[],contatos:[]});
       case '/rest/v1/rpc/rp_negociacoes':
+        if(args.p_acao==='reverter')return Response.json({code:'PT409',details:'titulos',message:'interno'},{status:409});
+        if(args.p_acao==='devolver'&&args.p_dados.termo)return Response.json({code:'PT409',details:'dependencias',message:'interno'},{status:409});
+        if(args.p_acao==='devolver')return Response.json({code:'PT422',details:'termo',message:'interno'},{status:422});
         if(args.p_acao==='finalizar')return Response.json({code:'PT409',details:'versaoEstoque',message:'conteudo interno'},{status:409});
         return Response.json({negociacoes:[],clientes:[],veiculos:[],leads:[]});
       case '/rest/v1/rpc/rp_crm':return Response.json({leads:[],equipe:[]});
@@ -578,4 +581,22 @@ test('F7-H01 · negociações na produção usam a identidade atual e explicam c
   assert.equal(problema.errors[0].campo,'versaoEstoque');
   assert.doesNotMatch(problema.detail,/conteudo interno/i);
   assert.deepEqual(chamadas.at(-1).args,{...consulta,p_acao:'finalizar',p_dados:dados});
+});
+
+test('F7-H02 · reversão e devolução não ocultam o motivo do bloqueio',async t=>{
+  const {entrar,enviar}=simular(t);
+  Object.assign(process.env,producao);
+  const h=await entrar();
+  const rev={id:randomUUID(),versao:3,motivo:'Distrato'};
+  const {problema}=await enviar('negociacoes',{acao:'reverter',dados:rev},h,409);
+  assert.equal(problema.errors[0].campo,'titulos');
+  assert.match(problema.detail,/confira.*títulos/i);
+  assert.match(problema.detail,/se houver.*liquida.*estorno/i);
+  const dev={ciclo:randomUUID(),versaoEstoque:1,motivo:'Retirada',termo:''};
+  const recusa=await enviar('negociacoes',{acao:'devolver',dados:dev},h,422);
+  assert.equal(recusa.problema.errors[0].campo,'termo');
+  assert.match(recusa.problema.detail,/termo/i);
+  const bloqueada=await enviar('negociacoes',{acao:'devolver',dados:{...dev,termo:'DEV-123'}},h,409);
+  assert.equal(bloqueada.problema.errors[0].campo,'dependencias');
+  assert.match(bloqueada.problema.detail,/negociação.*devolver/i);
 });

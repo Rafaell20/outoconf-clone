@@ -27,7 +27,8 @@ async function retratoInicial(db) {
     '20261219213903_crm.sql','20261219213905_crm_acoes.sql','20261219213908_crm_agenda.sql','20261219213909_crm_lotes.sql',
     '20261220143236_crm_previa.sql','20261220144947_anuncios.sql',
     '20261220185019_producao_restrita.sql',
-    '20261220194741_cadastro_equipe.sql','20261220220605_negociacoes.sql'
+    '20261220194741_cadastro_equipe.sql','20261220220605_negociacoes.sql',
+    '20261220222744_consignacao_reversao.sql'
   ]);
   const lojas = await linhas(`
     select r.id::int as loja, r.ativa, count(v.usuario_id)::int as vinculos,
@@ -51,9 +52,9 @@ async function retratoInicial(db) {
     where n.nspname in ('app_private','conferencia') and c.relkind in ('r','S')
     order by 1,2`);
   const tabelas = relacoes.filter(r=>r.relkind==='r');
-  assert.equal(tabelas.length,37);
+  assert.equal(tabelas.length,38);
   assert.deepEqual(tabelas.filter(t=>t.relname.startsWith('negociac')).map(t=>t.relname).sort(),
-    ['negociacao_historico','negociacao_titulos','negociacoes']);
+    ['negociacao_devolucoes','negociacao_historico','negociacao_titulos','negociacoes']);
   for(const tabela of tabelas) assert.ok(tabela.relrowsecurity,tabela.relname);
   const colunas = await linhas(`
     select n.nspname,c.relname,a.attname,format_type(a.atttypid,a.atttypmod) as tipo,

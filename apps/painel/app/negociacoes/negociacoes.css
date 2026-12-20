@@ -29,7 +29,7 @@
 .ng-cartao,.ng-indicadores button{
   background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:var(--ng-pad);
 }
-.ng-indicadores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.ng-indicadores{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
 .ng-indicadores button{display:grid;gap:10px;justify-content:start;text-align:left;padding-block:18px}
 .ng-indicadores button[aria-pressed=true]{background:var(--tint);border-color:var(--accent)}
 .ng-indicadores span{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:var(--muted)}
@@ -62,6 +62,25 @@
 .ng-aprovada{background:var(--sky);color:var(--blue)}
 .ng-finalizada,.ng-aviso{background:var(--tint);color:var(--accent)}
 .ng-cancelada{background:var(--field);color:var(--muted)}
+.ng-revertida{background:var(--overdue);color:var(--error)}
+.ng-indicadores button:nth-child(5) svg{color:var(--error)}
+.ng-periodo{display:grid;grid-template-columns:minmax(145px,1fr) 168px 168px auto;gap:12px;align-items:end}
+.ng-lista .ng-periodo{padding:0 var(--ng-pad) 18px}
+.ng-periodo label{display:grid;gap:4px;font-weight:600;font-size:13px;color:var(--muted)}
+.ng-periodo label :is(select,input){font-weight:400;color:var(--text)}
+.ng-periodo p{grid-column:1/-1}
+.ng-busca{flex:0 1 340px;position:relative;display:flex;align-items:center}
+.ng-busca svg{position:absolute;left:12px;color:var(--muted);pointer-events:none}
+.ng-busca input{padding-left:40px}
+.ng-consignados{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:14px}
+.ng-consignados li{display:grid;gap:18px;padding:18px;align-content:space-between;background:var(--field);border:1px solid var(--line);border-radius:12px}
+.ng-consignados dl,.ng-repasse{display:grid;gap:12px}
+.ng-consignados dl>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ng-consignados dt{color:var(--muted);font-size:14px}
+.ng-consignados dd{font-weight:600}
+.ng-repasse{padding-top:18px;border-top:1px solid var(--line)}
+.ng-devolucoes li{padding-block:14px;border-top:1px solid var(--line);display:grid;gap:5px}
+.ng-devolucoes li:last-child{padding-bottom:0}
 .ng-etapas{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
 .ng-etapas li{display:flex;align-items:center;flex:auto;gap:6px}
 .ng-etapas li:last-child{flex:0 0 auto}
@@ -90,7 +109,9 @@
 .ng-campos small,.ng-form small{font-weight:400}
 .ng-blocos>div+div,.ng-rodape,.ng-valor,.ng-pessoa{border-top:1px solid var(--line);padding-top:20px}
 .ng-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:start}
-.ng-form label.ng-opcao{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.rp-negocios label.ng-opcao{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.ng-dialogo label.ng-opcao{align-items:flex-start}
+.ng-dialogo .ng-opcao input{flex:none;margin-top:2px}
 .ng-opcao input[type=checkbox]{width:19px;height:19px;min-height:19px;margin:0;accent-color:var(--focus)}
 .ng-form .et-moeda{display:flex;align-items:center;position:relative}
 .ng-form .et-moeda span{position:absolute;left:12px;color:var(--muted);font-weight:400;font-size:14px;pointer-events:none}
@@ -127,10 +148,13 @@
 .rp-negocios .ng-erro,.ng-erro p,.rp-negocios .ng-negativo{color:var(--error)}
 .rp-negocios button.ng-negativo:hover:not(:disabled){border-color:var(--error);color:var(--error)}
 .rp-negocios .ng-aviso{color:var(--accent)}
+@container negociacoes (max-width:1020px){
+  .ng-indicadores button{padding:16px}
+}
 @container negociacoes (max-width:920px){
   .ng-etapas li:not(:last-child):after{display:none}
   .ng-etapas li{flex:0 0 auto}
-  .ng-indicadores button{padding:16px}
+  .ng-indicadores{grid-template-columns:repeat(3,minmax(0,1fr))}
   .ng-dupla{gap:14px}
   .ng-linha-lista{grid-template-columns:1fr 1.3fr 135px 1fr 20px;gap:10px}
   .ng-acoes-parcela{grid-column:1/-1}
@@ -146,6 +170,9 @@
   .ng-filtros{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .ng-filtros label{grid-column:1/-1}
   .ng-indicadores{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .ng-indicadores button:last-child{grid-column:1/-1;grid-auto-flow:column;justify-content:space-between;align-items:center}
+  .ng-periodo{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .ng-periodo label:first-child,.ng-periodo button{grid-column:1/-1}
   .ng-tipos{gap:10px}
   .ng-tipos button{padding:15px}
   .ng-cabeca{display:none}
@@ -170,6 +197,9 @@
   .ng-tipos small{font-size:13px}
   .ng-filtros{padding:12px;gap:8px}
   .ng-filtros select{padding-inline:8px;font-size:13px}
+  .ng-periodo input{padding-inline:6px;font-size:13px}
+  .ng-lista .ng-periodo{padding-inline:12px}
+  .ng-consignados li{padding:14px}
   .ng-rodape button,.ng-acoes .ng-linha,.ng-acoes button,.ng-dialogo form button{flex:1 0 auto;max-width:100%}
   .ng-acoes .ng-linha{flex-basis:100%}
   .ng-acoes button{white-space:normal;flex-basis:45%}

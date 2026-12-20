@@ -39,7 +39,12 @@ test('F7-H01 · somente gestão autorizada pode negociar na loja da sessão',asy
   await enviar(422,gestor,'finalizar',{id:randomUUID(),versao:1,total:1});
   await enviar(422,gestor,'criar',[]);
   await enviar(404,gestor,'aprovar',{id:randomUUID(),versao:1});
+  await enviar(403,vendedor,'devolver',{ciclo:randomUUID(),versaoEstoque:1,motivo:'Retirada',termo:'Termo 7'});
+  await enviar(403,vendedor,'reverter',{id:randomUUID(),versao:3,motivo:'Acordo cancelado'});
+  await enviar(422,gestor,'reverter',{id:randomUUID(),versao:3,motivo:'Teste',liquidado:false});
+  await enviar(422,gestor,'devolver',{ciclo:randomUUID(),versaoEstoque:1,motivo:'Teste',termo:'7',repasse:0});
   const {data}=await enviar(200);
+  assert.deepEqual(data.devolucoes,[]);
   assert.deepEqual(data.negociacoes,[]);
   assert.deepEqual(data.veiculos,[]);
 });
